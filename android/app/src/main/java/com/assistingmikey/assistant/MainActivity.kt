@@ -12,12 +12,16 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
 
@@ -34,6 +38,13 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        textToSpeech = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val result = textToSpeech?.setLanguage(Locale("en", "IN"))
+                ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
+                    result != TextToSpeech.LANG_NOT_SUPPORTED
+            }
+        }
         webView = WebView(this)
         setContentView(webView)
 
@@ -108,6 +119,17 @@ class MainActivity : ComponentActivity() {
 
     private inner class AndroidBridge {
         @JavascriptInterface
+        fun speak(text: String) {
+            runOnUiThread {
+                if (ttsReady) {
+                    textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
+                } else {
+                    Toast.makeText(this@MainActivity, "Text-to-speech is not ready", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openAppFromUrl(rawUrl: String) {
             runOnUiThread { launchExternalUrl(rawUrl) }
         }
@@ -137,6 +159,13 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Couldn't open that app", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    override fun onDestroy() {
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
