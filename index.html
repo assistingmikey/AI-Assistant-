@@ -116,6 +116,8 @@ animation:corePulse 3s ease-in-out infinite}
 }
 @keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.coreSphere,.coreRing,.panel.visible{animation:none}}
+.chatMenu{margin-top:12px}.chatMenu .tools{flex-direction:column;align-items:stretch}
+@media(max-width:760px){.headActions{gap:4px}.mobileNav{padding:7px 9px}}
 </style>
 </head>
 <body>
@@ -159,12 +161,12 @@ animation:corePulse 3s ease-in-out infinite}
 
  <div class="tools">
   <button onclick="toggleVoice()" id="voiceBtn">🔊 Voice ON</button>
-  <button onclick="getLocation()">📍 My location</button>
-  <button onclick="newChat()">＋ New chat</button>
-  <button onclick="clearChat()">Clear history</button>
+  
+  
+  
  </div>
 </section>
- <aside class="panel widgets" id="widgetsPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div></aside>
+ <aside class="panel widgets" id="widgetsPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div><details class="config chatMenu"><summary>Chat options</summary><div class="tools"><button onclick="newChat();showPanel(null)">＋ New chat</button><button onclick="clearChat()">Clear history</button></div></details></aside>
  </div>
 </main>
 
