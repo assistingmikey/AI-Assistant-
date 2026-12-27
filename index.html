@@ -87,18 +87,48 @@ h2{margin:4px 0;color:#e7efff}
  #chat{height:43vh;min-height:170px}
  header{padding:12px}
 }
+
+/* 3D core and floating mobile panels */
+.headActions{display:flex;align-items:center;gap:7px}
+.mobileNav,.closePanel,#panelShade{display:none}
+.core{position:relative;width:94px;height:76px;margin:2px auto 8px;perspective:350px;isolation:isolate}
+.coreSphere{position:absolute;width:58px;height:58px;left:18px;top:5px;border-radius:50%;
+background:radial-gradient(circle at 32% 25%,#e5ffff 0%,#7ce8ff 12%,#289fdb 32%,#174d98 60%,#07132d 88%);
+box-shadow:inset -9px -9px 16px #02091caa,inset 3px 3px 8px #c9faff99,0 0 20px #36baff88,0 0 40px #167bff55;
+animation:corePulse 3s ease-in-out infinite}
+.coreRing{position:absolute;left:4px;top:17px;width:86px;height:42px;border:1px solid #8beaffaa;border-radius:50%;box-shadow:0 0 8px #4acfff88,inset 0 0 8px #4acfff55;transform:rotate(-22deg);animation:ringTurn 8s linear infinite}
+@keyframes corePulse{50%{transform:scale(1.07);filter:brightness(1.2)}}
+@keyframes ringTurn{to{transform:rotate(338deg)}}
+.panel,.conversation{box-shadow:0 14px 30px #0007,0 0 18px #4789ff16,inset 0 1px 0 #ffffff20}
+.panel{transform:perspective(900px) rotateY(2deg)}
+.widgets{transform:perspective(900px) rotateY(-2deg)}
+@media(max-width:760px){
+ .workspace{display:block}
+ .conversation{width:100%}
+ .mobileNav,.closePanel{display:inline-block;font-size:12px;padding:8px 10px}
+ .status{font-size:10px}
+ .panel{display:none;position:fixed;top:72px;bottom:18px;width:min(80vw,310px);z-index:20;overflow:auto;transform:none;background:#111c33;box-shadow:0 16px 45px #000a,0 0 20px #438aff44}
+ .tasks{left:8px}.widgets{right:8px}
+ .panel.visible{display:block;animation:panelIn .2s ease-out}
+ .closePanel{float:right}
+ #panelShade.visible{display:block;position:fixed;inset:0;background:#0008;z-index:19}
+ #chat{height:40vh}
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.coreSphere,.coreRing,.panel.visible{animation:none}}
 </style>
 </head>
 <body>
 <header>
  <h3>⚚ Neelm</h3>
- <span class="status" id="status">● ONLINE</span>
+ <div class="headActions"><button class="mobileNav" onclick="showPanel('tasks')">Tasks</button><button class="mobileNav" onclick="showPanel('widgets')">Widgets</button><span class="status" id="status">● ONLINE</span></div>
 </header>
 
+<div id="panelShade" onclick="showPanel(null)"></div>
 <main>
  <div class="workspace">
- <aside class="panel tasks"><h3>Active tasks</h3><p class="muted">No active tasks</p></aside>
- <section class="conversation"><h2>Neelm</h2><p class="sub">Personal workspace</p>
+ <aside class="panel tasks" id="tasksPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Active tasks</h3><p class="muted">No active tasks</p></aside>
+ <section class="conversation"><div class="core" aria-hidden="true"><div class="coreSphere"></div><div class="coreRing"></div></div><h2>Neelm</h2><p class="sub">Personal workspace</p>
 
  <details class="config"><summary>Settings &amp; voice</summary>
  <div class="settings">
@@ -134,11 +164,16 @@ h2{margin:4px 0;color:#e7efff}
   <button onclick="clearChat()">Clear history</button>
  </div>
 </section>
- <aside class="panel widgets"><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div></aside>
+ <aside class="panel widgets" id="widgetsPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div></aside>
  </div>
 </main>
 
 <script>
+function showPanel(name){
+ document.getElementById("tasksPanel").classList.toggle("visible",name==="tasks");
+ document.getElementById("widgetsPanel").classList.toggle("visible",name==="widgets");
+ document.getElementById("panelShade").classList.toggle("visible",!!name);
+}
 const MODEL = "gemini-3.5-flash-lite";
 const HISTORY_KEY = "assistant_chat_history";
 
