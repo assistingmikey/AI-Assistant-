@@ -163,13 +163,63 @@ async function send() {
  if (busy) return;
 
  const key = document.getElementById("key").value.trim();
- const text = msg.value.trim();
+const text = msg.value.trim();
 
- if (!key) {
+if (!text) return;
+
+const command = text.toLowerCase().trim();
+
+if (command === "time" || command === "what time is it") {
+  const answer = "It's " + new Date().toLocaleTimeString("en-IN");
+  msg.value = "";
+  add("user", text);
+  add("ai", answer);
+  speak(answer);
+  return;
+}
+
+if (command === "date" || command === "what's the date") {
+  const answer = "Today is " + new Date().toLocaleDateString("en-IN", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric"
+  });
+  msg.value = "";
+  add("user", text);
+  add("ai", answer);
+  speak(answer);
+  return;
+}
+
+const sites = {
+  "youtube": "https://youtube.com",
+  "google": "https://google.com",
+  "instagram": "https://instagram.com"
+};
+
+if (command.startsWith("open ")) {
+  const site = command.slice(5).trim();
+
+  if (sites[site]) {
+    msg.value = "";
+    add("user", text);
+    add("ai", "Opening " + site + "...");
+    window.open(sites[site], "_blank");
+    return;
+  }
+}
+
+if (command.startsWith("search for ")) {
+  const query = text.slice(11).trim();
+  msg.value = "";
+  add("user", text);
+  add("ai", "Opening search results for " + query);
+  window.open("https://www.google.com/search?q=" + encodeURIComponent(query), "_blank");
+  return;
+}
+
+if (!key) {
   thinking.textContent = "Enter your Gemini API key first.";
   return;
- }
- if (!text) return;
+}
 
  msg.value = "";
  add("user",text);
