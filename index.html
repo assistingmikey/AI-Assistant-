@@ -189,6 +189,17 @@ body::after{
  box-shadow:inset 0 1px 0 #c2dcff55,inset 0 -3px 8px #0006,0 18px 40px #0008,0 0 22px #557aff18;
 }
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none;will-change:auto}}
+
+/* Open workspace: let the animated space show through. */
+header{background:transparent;border:0;backdrop-filter:none}
+.workspace>.panel,.workspace>.conversation{
+ background:transparent;border:0;box-shadow:none;
+}
+.workspace>.panel .widget,.workspace>.panel .config{
+ background:transparent;border:0;box-shadow:none;
+}
+#chat{background:transparent;border:0}
+@media(prefers-reduced-motion:reduce){.workspace>.panel,.workspace>.conversation{transition:none}}
 </style>
 </head>
 <body>
