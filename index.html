@@ -178,7 +178,7 @@ let speechRequest = 0;
 function stopSpeech() {
  speechRequest++;
  if (speechAudio) { speechAudio.pause(); speechAudio = null; }
- if ("speechSynthesis" in window) stopSpeech();
+ if ("speechSynthesis" in window) speechSynthesis.cancel();
 }
 function toggleVoice() {
  voiceOn = !voiceOn;
