@@ -232,6 +232,19 @@ function openApp(name) {
  }
 
  add("ai","Trying to open " + name + "...");
+
+ // In the Android wrapper, hand the URL to the native app launcher.
+ // In a normal browser, keep the existing website-opening behavior.
+ if (window.AndroidAssistant &&
+     typeof window.AndroidAssistant.openAppFromUrl === "function") {
+  try {
+   window.AndroidAssistant.openAppFromUrl(url);
+   return;
+  } catch (e) {
+   console.error("Native app launch failed:", e);
+  }
+ }
+
  window.open(url,"_blank");
 }
 
