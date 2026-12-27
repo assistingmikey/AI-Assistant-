@@ -153,7 +153,15 @@ function toggleVoice() {
 }
 
 function speak(text) {
- if (!voiceOn || !("speechSynthesis" in window)) return;
+ if (!voiceOn) return;
+ // Use Android's native speech engine inside the installed app.
+ if (window.AndroidAssistant &&
+     typeof window.AndroidAssistant.speak === "function") {
+  window.AndroidAssistant.speak(String(text));
+  return;
+ }
+ // Browser fallback for the website opened outside the Android app.
+ if (!("speechSynthesis" in window)) return;
  speechSynthesis.cancel();
  const u = new SpeechSynthesisUtterance(text);
  u.lang = "en-IN";
