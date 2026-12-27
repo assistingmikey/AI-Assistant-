@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Assistant</title>
+<style>
+body {
+  background:#050b18;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+  padding:20px;
+}
+.orb {
+  width:120px;
+  height:120px;
+  margin:60px auto 30px;
+  border-radius:50%;
+  background:radial-gradient(circle,#bdfaff,#008cff,#00307a);
+  box-shadow:0 0 40px #008cff,0 0 80px #004cff;
+  animation:pulse 2s infinite alternate;
+}
+@keyframes pulse {
+  to { transform:scale(1.1); }
+}
+input,button {
+  padding:12px;
+  border:0;
+  border-radius:12px;
+  margin:5px;
+}
+button { background:#008cff;color:white; }
+#reply { margin:20px; }
+</style>
+</head>
+<body>
+<div class="orb"></div>
+<h2>AI Assistant</h2>
+<input id="msg" placeholder="Type a message">
+<button onclick="send()">Send</button>
+<p id="reply"></p>
+<script>
+function send() {
+  document.getElementById("reply").textContent =
+    "You: " + document.getElementById("msg").value;
+}
+</script>
+</body>
+</html>
