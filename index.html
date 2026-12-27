@@ -118,6 +118,22 @@ animation:corePulse 3s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.coreSphere,.coreRing,.panel.visible{animation:none}}
 .chatMenu{margin-top:12px}.chatMenu .tools{flex-direction:column;align-items:stretch}
 @media(max-width:760px){.headActions{gap:4px}.mobileNav{padding:7px 9px}}
+
+/* Clean, full-height chat workspace */
+main{max-width:1440px;padding:12px}
+.workspace{align-items:stretch;min-height:calc(100dvh - 82px)}
+.conversation{display:flex;flex-direction:column;min-height:0;height:calc(100dvh - 82px);padding:16px}
+#chat{flex:1;height:auto;min-height:0;background:transparent;border:0;border-radius:0;padding:8px}
+#thinking:empty{display:none}
+.controls{flex-shrink:0;margin-top:10px;padding:6px;background:#111c30;border:1px solid #344361;border-radius:24px;align-items:center}
+.controls input{border:0;background:transparent;padding:10px}
+.controls button{border-radius:50%;min-width:42px;width:42px;height:42px;padding:0}
+.panel{align-self:start}
+@media(max-width:760px){
+ main{padding:6px}
+ .conversation{height:calc(100dvh - 65px);padding:8px}
+ #chat{height:auto;min-height:0}
+}
 </style>
 </head>
 <body>
@@ -130,9 +146,18 @@ animation:corePulse 3s ease-in-out infinite}
 <main>
  <div class="workspace">
  <aside class="panel tasks" id="tasksPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Active tasks</h3><p class="muted">No active tasks</p></aside>
- <section class="conversation"><div class="core" aria-hidden="true"><div class="coreSphere"></div><div class="coreRing"></div></div><h2>Neelm</h2><p class="sub">Personal workspace</p>
+ <section class="conversation">
+ <div id="chat"></div>
+ <div id="thinking"></div>
 
- <details class="config"><summary>Settings &amp; voice</summary>
+ <div class="controls">
+  <input id="msg" placeholder="Talk to me..." autocomplete="off">
+  <button id="mic" onclick="listen()">🎙</button>
+  <button id="send" onclick="send()">➤</button>
+ </div>
+
+ </section>
+ <aside class="panel widgets" id="widgetsPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div> <details class="config"><summary>Settings &amp; voice</summary>
  <div class="settings">
   <input id="key" type="password" placeholder="Gemini API key">
   <button onclick="toggleKey()">Show</button>
@@ -150,23 +175,7 @@ animation:corePulse 3s ease-in-out infinite}
   <button onclick="toggleTtsKey()">Show</button>
  </div>
  </details>
- <div id="chat"></div>
- <div id="thinking"></div>
-
- <div class="controls">
-  <input id="msg" placeholder="Talk to me..." autocomplete="off">
-  <button id="mic" onclick="listen()">🎙</button>
-  <button id="send" onclick="send()">➤</button>
- </div>
-
- <div class="tools">
-  <button onclick="toggleVoice()" id="voiceBtn">🔊 Voice ON</button>
-  
-  
-  
- </div>
-</section>
- <aside class="panel widgets" id="widgetsPanel"><button class="closePanel" onclick="showPanel(null)">✕</button><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div><details class="config chatMenu"><summary>Chat options</summary><div class="tools"><button onclick="newChat();showPanel(null)">＋ New chat</button><button onclick="clearChat()">Clear history</button></div></details></aside>
+<button onclick="toggleVoice()" id="voiceBtn">🔊 Voice ON</button></aside>
  </div>
 </main>
 
