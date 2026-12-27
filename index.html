@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ AI Assistant</title>
+<title>⚚ Neelm</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -61,13 +61,13 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <header>
- <h3>⚚ ASSISTANT</h3>
+ <h3>⚚ Neelm</h3>
  <span class="status" id="status">● ONLINE</span>
 </header>
 
 <main>
  <div class="orb" id="orb"></div>
- <h2>Your AI Assistant</h2>
+ <h2>Neelm</h2>
  <p class="sub">Ready whenever you are.</p>
 
  <div class="settings">
@@ -423,7 +423,7 @@ async function send() {
     body:JSON.stringify({
      systemInstruction:{
       parts:[{text:
-       "You are a friendly personal AI assistant. " +
+       "Your name is Neelm. You are a professional, friendly personal AI assistant. " +
        "Speak naturally and clearly. Keep conversation context. " +
        "You are running inside a browser on an Android phone. " +
        "Never claim you opened an app, accessed location, " +
