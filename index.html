@@ -236,6 +236,9 @@ header{background:transparent;border:0;backdrop-filter:none}
    <option value="sarah">Sarah (cloud)</option>
   </select>
  </div>
+ <div class="settings">
+  <button onclick="enableWake()">Enable background listening</button>
+ </div>
  <div class="settings" id="cloudSettings" style="display:none">
   <input id="ttsKey" type="password" placeholder="TTS.ai API key" autocomplete="off">
   <button onclick="toggleTtsKey()">Show</button>
@@ -361,7 +364,16 @@ function toggleTtsKey() {
 
 let speechAudio = null;
 let speechRequest = 0;
+function enableWake() {
+ if (window.AndroidAssistant && typeof window.AndroidAssistant.enableBackgroundListening === "function") {
+  window.AndroidAssistant.enableBackgroundListening();
+  thinking.textContent = "Check the notification for listening status.";
+ } else {
+  thinking.textContent = "Background listening requires the updated Android app.";
+ }
+}
 function stopSpeech() {
+ if (window.AndroidAssistant && typeof window.AndroidAssistant.stopNativeSpeech === "function") window.AndroidAssistant.stopNativeSpeech();
  speechRequest++;
  if (speechAudio) { speechAudio.pause(); speechAudio = null; }
  if ("speechSynthesis" in window) speechSynthesis.cancel();
