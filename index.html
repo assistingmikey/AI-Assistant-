@@ -14,7 +14,7 @@ body {
 .orb {
   width:120px;
   height:120px;
-  margin:60px auto 30px;
+  margin:35px auto;
   border-radius:50%;
   background:radial-gradient(circle,#bdfaff,#008cff,#00307a);
   box-shadow:0 0 40px #008cff,0 0 80px #004cff;
@@ -29,20 +29,82 @@ input,button {
   border-radius:12px;
   margin:5px;
 }
+input { max-width:85%; }
 button { background:#008cff;color:white; }
-#reply { margin:20px; }
+#reply {
+  margin:20px;
+  white-space:pre-wrap;
+}
 </style>
 </head>
 <body>
 <div class="orb"></div>
 <h2>AI Assistant</h2>
+
+<input id="key" type="password" placeholder="Gemini API Key">
+<br>
 <input id="msg" placeholder="Type a message">
-<button onclick="send()">Send</button>
+<button id="sendBtn" onclick="send()">Send</button>
+
 <p id="reply"></p>
+
 <script>
-function send() {
-  document.getElementById("reply").textContent =
-    "You: " + document.getElementById("msg").value;
+async function send() {
+  const key = document.getElementById("key").value.trim();
+  const msg = document.getElementById("msg").value.trim();
+  const reply = document.getElementById("reply");
+  const btn = document.getElementById("sendBtn");
+
+  if (!key || !msg) {
+    reply.textContent = "Enter your API key and message.";
+    return;
+  }
+
+  btn.disabled = true;
+  reply.textContent = "Thinking...";
+
+  try {
+    const res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+      {
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "x-goog-api-key":key
+        },
+        body:JSON.stringify({
+          contents:[{parts:[{text:msg}]}]
+        })
+      }
+    );
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(
+      data.error?.message || "Request failed"
+    );
+
+    const answer = data.candidates?.[0]?.content?.parts
+      ?.map(p => p.text || "").join("") || "No reply.";
+
+    reply.textContent = answer;
+    document.getElementById("msg").value = "";
+
+    if ("speechSynthesis" in window) {
+      speechSynthesis.cancel();
+      const voice = new SpeechSynthesisUtterance(answer);
+      voice.lang = "en-IN";
+      const voices = speechSynthesis.getVoices();
+      const female = voices.find(v =>
+        /female|samantha|zira|susan/i.test(v.name)
+      );
+      if (female) voice.voice = female;
+      speechSynthesis.speak(voice);
+    }
+  } catch(e) {
+    reply.textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
 }
 </script>
 </body>
