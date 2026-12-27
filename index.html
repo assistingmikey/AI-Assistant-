@@ -167,7 +167,7 @@ const text = msg.value.trim();
 
 if (!text) return;
 
-const command = text.toLowerCase().trim();
+const command = text.toLowerCase().replace(/[?.!,]/g, "").trim();
 
 if (command === "time" || command === "what time is it") {
   const answer = "It's " + new Date().toLocaleTimeString("en-IN");
