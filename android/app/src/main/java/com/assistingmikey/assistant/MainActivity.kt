@@ -2,6 +2,9 @@ package com.assistingmikey.assistant
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -20,6 +23,34 @@ import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private val voiceEvents = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!::webView.isInitialized) return
+            when (intent.action) {
+                "com.assistingmikey.assistant.WAKE" -> {
+                    textToSpeech?.stop()
+                    webView.evaluateJavascript("if(typeof stopSpeech==='function') stopSpeech();", null)
+                }
+                "com.assistingmikey.assistant.COMMAND" -> {
+                    val command = intent.getStringExtra("text") ?: return
+                    val quoted = org.json.JSONObject.quote(command)
+                    webView.evaluateJavascript("if(typeof send==='function'){document.getElementById('msg').value=" + quoted + ";send();}", null)
+                }
+            }
+        }
+    }
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startWakeService()
+        else Toast.makeText(this, "Microphone permission is required", Toast.LENGTH_SHORT).show()
+    }
+    private fun startWakeService() {
+        val intent = Intent(this, WakeService::class.java)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Could not start listening", Toast.LENGTH_SHORT).show()
+        }
+    }
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var pendingGeoOrigin: String? = null
@@ -38,6 +69,11 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val filter = IntentFilter().apply {
+            addAction("com.assistingmikey.assistant.WAKE")
+            addAction("com.assistingmikey.assistant.COMMAND")
+        }
+        ContextCompat.registerReceiver(this, voiceEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         textToSpeech = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 val result = textToSpeech?.setLanguage(Locale("en", "IN"))
@@ -119,6 +155,13 @@ class MainActivity : ComponentActivity() {
 
     private inner class AndroidBridge {
         @JavascriptInterface
+        fun enableBackgroundListening() {
+            runOnUiThread {
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startWakeService()
+                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+        @JavascriptInterface
         fun speak(text: String) {
             runOnUiThread {
                 if (ttsReady) {
@@ -163,6 +206,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         textToSpeech?.stop()
+        unregisterReceiver(voiceEvents)
         textToSpeech?.shutdown()
         textToSpeech = null
         super.onDestroy()
