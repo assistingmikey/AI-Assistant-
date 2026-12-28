@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(225, 5, 9, 18), Color.argb(210, 10, 19, 36), Color.argb(230, 4, 8, 16)))
+                intArrayOf(Color.argb(prefs.getInt("wallpaper_dim", 160), 5, 9, 18), Color.argb(prefs.getInt("wallpaper_dim", 160), 10, 19, 36), Color.argb(prefs.getInt("wallpaper_dim", 160), 4, 8, 16)))
         }, FrameLayout.LayoutParams(-1, -1))
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
         heart.addView(TextView(this).apply {
             text = "⚚"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
         }, FrameLayout.LayoutParams(-1, -1))
-        page.addView(heart, LinearLayout.LayoutParams(-1, dp(94)))
+        page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 94))))
         page.addView(navBar())
     }
 
@@ -427,6 +427,22 @@ class MainActivity : ComponentActivity() {
         page.addView(header("Customize", "MAKE THE HOME SCREEN YOURS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(sectionTitle("HOME EXPERIENCE"))
+        content.addView(label("AI heart height", 12, MUTED))
+        val heartSize = SeekBar(this).apply {
+            max = 96; progress = (prefs.getInt("heart_height", 94) - 64).coerceIn(0, 96)
+        }
+        content.addView(heartSize)
+        content.addView(actionButton("Save heart size") {
+            prefs.edit().putInt("heart_height", heartSize.progress + 64).apply()
+            toast("Heart size saved. Return home to preview.")
+        })
+        content.addView(label("Wallpaper dimming", 12, MUTED))
+        val dim = SeekBar(this).apply { max = 220; progress = prefs.getInt("wallpaper_dim", 160) }
+        content.addView(dim)
+        content.addView(actionButton("Save wallpaper dimming") {
+            prefs.edit().putInt("wallpaper_dim", dim.progress).apply()
+            buildShell(); showCustomize()
+        })
         content.addView(label("App drawer columns", 12, MUTED))
         val columns = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("3", "4", "5", "6"))
@@ -477,7 +493,7 @@ class MainActivity : ComponentActivity() {
             bar.addView(TextView(this).apply {
                 text = glyph + "\n" + title; textSize = 11f; gravity = Gravity.CENTER
                 setTextColor(if (activeTab == tab) CYAN else MUTED); setPadding(dp(10), dp(5), dp(10), dp(5))
-                setOnClickListener { when (tab) { "home" -> showHome(); "assistant" -> showAssistant(); "apps" -> showApps(); else -> showCustomize() } }
+                setOnClickListener { when (tab) { "home" -> showHome(); "assistant" -> showWebWorkspace(); "apps" -> showApps(); else -> showCustomize() } }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         return bar
