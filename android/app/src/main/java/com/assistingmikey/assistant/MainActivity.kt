@@ -356,7 +356,9 @@ class MainActivity : ComponentActivity() {
             background = rounded(Color.rgb(20, 31, 49), 16); setPadding(dp(14), dp(10), dp(14), dp(10)); setText(filter)
         }
         page.addView(search)
-        val scroll = ScrollView(this); val grid = GridLayout(this).apply { columnCount = 4 }; scroll.addView(grid)
+        val scroll = ScrollView(this); val grid = GridLayout(this).apply {
+            columnCount = prefs.getInt("drawer_columns", 4).coerceIn(3, 6)
+        }; scroll.addView(grid)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         fun populate(query: String) {
             grid.removeAllViews()
@@ -370,8 +372,9 @@ class MainActivity : ComponentActivity() {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(3), dp(11), dp(3), dp(11))
                     setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
                 }
+                val iconSize = prefs.getInt("app_icon_size", 42).coerceIn(32, 72)
                 item.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER },
-                    LinearLayout.LayoutParams(dp(42), dp(42)))
+                    LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
                 item.addView(TextView(this).apply {
                     text = info.loadLabel(packageManager).toString(); textSize = 11f; gravity = Gravity.CENTER; maxLines = 2; setTextColor(Color.WHITE)
                 })
@@ -441,6 +444,22 @@ class MainActivity : ComponentActivity() {
         page.addView(header("Customize", "MAKE THE HOME SCREEN YOURS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(sectionTitle("HOME EXPERIENCE"))
+        content.addView(label("App drawer columns", 12, MUTED))
+        val columns = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("3", "4", "5", "6"))
+            setSelection((prefs.getInt("drawer_columns", 4) - 3).coerceIn(0, 3))
+        }
+        content.addView(columns)
+        content.addView(label("App icon size", 12, MUTED).apply { setPadding(0, dp(10), 0, dp(3)) })
+        val iconSize = SeekBar(this).apply {
+            max = 40; progress = (prefs.getInt("app_icon_size", 42) - 32).coerceIn(0, 40)
+        }
+        content.addView(iconSize)
+        content.addView(actionButton("Save launcher layout") {
+            prefs.edit().putInt("drawer_columns", columns.selectedItem.toString().toInt())
+                .putInt("app_icon_size", iconSize.progress + 32).apply()
+            Toast.makeText(this, "Launcher layout saved.", Toast.LENGTH_SHORT).show()
+        })
         content.addView(actionButton("Choose wallpaper") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_WALLPAPER)
         })
