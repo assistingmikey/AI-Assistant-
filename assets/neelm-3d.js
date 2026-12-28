@@ -19,7 +19,10 @@ oval(body,dress,0,.59,0,.43,.53,.23);
 let skirt=mesh(body,new T.CylinderGeometry(.34,.73,.93,48),dress,0,-.05,0);skirt.scale.z=.7;
 let hem=mesh(body,new T.CylinderGeometry(.72,.74,.035,48),gold,0,-.51,0);hem.scale.z=.7;
 line(body,gold,[[-.19,1.03,.12],[0,.86,.24],[.19,1.03,.12]],.014);
-oval(head,skin,0,.34,0,.35,.44,.29);
+let faceGeo=new T.SphereGeometry(1,48,36);
+let fp=faceGeo.attributes.position;
+for(let i=0;i<fp.count;i++){let x=fp.getX(i),y=fp.getY(i),z=fp.getZ(i);let jaw=y<0?1+.29*y:1;fp.setXYZ(i,x*.35*jaw,.34+y*.44,z*.29*(y<-.5?1+.12*(y+.5):1));}
+faceGeo.computeVertexNormals();mesh(head,faceGeo,skin);
 oval(head,hair,0,.65,-.06,.39,.26,.33);
 oval(head,shade,0,.31,-.22,.37,.47,.2);
 for(let i=0;i<9;i++){let x=(i-4)*.083;lock(head,i%3===0?shade:hair,[[x,.56,-.25],[x*1.15,.15,-.31],[x*1.2,-.37,-.31],[x*1.3,-.73,-.24]],.11,.11);}
@@ -29,6 +32,12 @@ let eyes=[];for(let s of [-1,1]){let e=group(head,s*.15,.35,.275);eyes.push(e);o
 oval(head,skin,0,.25,.29,.036,.049,.042);line(head,ink,[[-.06,.14,.27],[0,.13,.285],[.06,.14,.27]],.008);
 function star(p,x,y,z,r){let sh=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,k=i%2?r*.42:r;let u=Math.cos(a)*k,v=Math.sin(a)*k;i?sh.lineTo(u,v):sh.moveTo(u,v);}sh.closePath();return mesh(p,new T.ExtrudeGeometry(sh,{depth:.018,bevelEnabled:true,bevelThickness:.005,bevelSize:.005,bevelSegments:2}),gold,x,y,z);}
 star(head,.29,.59,.23,.08);
+// Costume seams and waist trim.
+for(let side of [-1,1]){
+ line(body,gold,[[side*.27,.92,.15],[side*.29,.72,.19],[side*.25,.48,.20],[side*.22,.31,.18]],.009);
+}
+let belt=mesh(body,new T.CylinderGeometry(.345,.355,.055,48),gold,0,.23,0);belt.scale.z=.68;
+star(body,0,.85,.255,.045);
 let arms=[];for(let s of [-1,1]){let a=group(body,s*.39,.89,0);arms.push(a);a.rotation.z=s*.12;oval(a,dress,0,-.08,0,.16,.18,.16);oval(a,skin,0,-.33,0,.105,.29,.105);let e=group(a,0,-.54,0);e.rotation.x=-.12;oval(e,skin,0,-.22,0,.085,.25,.085);oval(e,skin,0,-.44,.01,.09,.14,.06);}
 function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();root.scale.setScalar(Math.min(1,w/h*1.45));}
 resize();window.addEventListener('resize',resize);document.getElementById('conceptAvatar').style.display='none';
