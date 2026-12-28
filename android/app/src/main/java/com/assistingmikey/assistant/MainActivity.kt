@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showHome() {
+        space?.visibility = View.VISIBLE
         activeTab = "home"; page.removeAllViews()
         page.requestApplyInsets()
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -203,15 +204,50 @@ class MainActivity : ComponentActivity() {
     private var space: Space3D? = null
     private var swipeY = 0f
 
+    private fun launchableApps() = packageManager.queryIntentActivities(
+        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
+    ).filter { it.activityInfo.packageName != packageName }
+        .distinctBy { it.activityInfo.packageName }
+        .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+
+    private fun orbitApps(): List<android.content.pm.ResolveInfo> {
+        val all = launchableApps()
+        val saved = prefs.getString("orbit_apps", null) ?: return all.take(6)
+        val packages = saved.split(",")
+        return all.filter { it.activityInfo.packageName in packages }.take(8)
+    }
+
+    private fun pickOrbitApps() {
+        val all = launchableApps()
+        val saved = orbitApps().map { it.activityInfo.packageName }
+        val checked = BooleanArray(all.size) { all[it].activityInfo.packageName in saved }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Ring apps (up to 8)")
+            .setMultiChoiceItems(all.map { it.loadLabel(packageManager).toString() }.toTypedArray(), checked) { d, i, on ->
+                checked[i] = on
+                if (checked.count { it } > 8) {
+                    checked[i] = false
+                    (d as android.app.AlertDialog).listView.setItemChecked(i, false)
+                }
+            }
+            .setPositiveButton("Save") { _, _ ->
+                prefs.edit().putString("orbit_apps", all.indices.filter { checked[it] }
+                    .joinToString(",") { all[it].activityInfo.packageName }).apply()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
     private inner class OrbitView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val apps = packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
-        ).filter { it.activityInfo.packageName != packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString() }
-            .take(prefs.getInt("orbit_count", 6).coerceIn(3, 8))
-        private val icons = apps.map { it.loadIcon(packageManager) }
+        private val apps = orbitApps()
+        private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val icons = apps.map { info ->
+            val bitmap = Bitmap.createBitmap(dp(56), dp(56), Bitmap.Config.ARGB_8888)
+            val drawable = info.loadIcon(packageManager)
+            drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+            drawable.draw(Canvas(bitmap))
+            bitmap
+        }
         private val points = mutableListOf<Pair<Float, Float>>()
         private val idle = 0.15f
         private var angle = 0f
@@ -264,9 +300,7 @@ class MainActivity : ComponentActivity() {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
                 paint.color = Polish.accent; c.drawCircle(x, y, radius, paint)
                 val size = (radius * .95f).toInt()
-                icons[i].setBounds((x - size / 2).toInt(), (y - size / 2).toInt(),
-                    (x + size / 2).toInt(), (y + size / 2).toInt())
-                icons[i].draw(c)
+                c.drawBitmap(icons[i], null, android.graphics.RectF(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f), iconPaint)
             }
             postInvalidateOnAnimation()
         }
@@ -613,6 +647,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showSettings() {
+        space?.visibility = View.INVISIBLE
         activeTab = "settings"; page.removeAllViews()
         page.addView(header("Settings", "IDENTITY • AI • VOICE • PERMISSIONS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -649,6 +684,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showCustomize() {
+        space?.visibility = View.INVISIBLE
         activeTab = "customize"; page.removeAllViews()
         page.addView(header("Customize", "MAKE THE HOME SCREEN YOURS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -680,9 +716,18 @@ class MainActivity : ComponentActivity() {
             })
         }
         sliderSetting("Clock size", "clock_size", 32, 128, 96)
-        sliderSetting("Orbit app count", "orbit_count", 3, 8, 6)
+        val ringStart = content.childCount
         sliderSetting("Orbit icon size", "orbit_size", 16, 36, 25)
         sliderSetting("Orbit width", "orbit_width", 25, 43, 40)
+        val ring = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        while (content.childCount > ringStart) {
+            val v = content.getChildAt(ringStart); content.removeViewAt(ringStart); ring.addView(v)
+        }
+        ring.addView(actionButton("Choose ring apps") { pickOrbitApps() })
+        content.addView(actionButton("Ring settings ▾") {
+            ring.visibility = if (ring.visibility == View.GONE) View.VISIBLE else View.GONE
+        })
+        content.addView(ring)
         content.addView(sectionTitle("HOME EXPERIENCE"))
         sliderSetting("AI heart height", "heart_height", 64, 160, 72)
         sliderSetting("Wallpaper dimming", "wallpaper_dim", 0, 220, 160)
