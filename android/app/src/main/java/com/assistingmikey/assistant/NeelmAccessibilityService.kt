@@ -30,10 +30,13 @@ class NeelmAccessibilityService : AccessibilityService() {
     private fun findNode(root: AccessibilityNodeInfo, target: String): AccessibilityNodeInfo? {
         val wanted = target.trim().lowercase(Locale.ROOT)
         if (wanted.isEmpty()) return null
-        val ownText = root.text?.toString().orEmpty().lowercase(Locale.ROOT)
-        val ownDescription = root.contentDescription?.toString().orEmpty().lowercase(Locale.ROOT)
-        if (ownText == wanted || ownDescription == wanted ||
-            ownText.contains(wanted) || ownDescription.contains(wanted)) return root
+        if (!root.isVisibleToUser || !root.isEnabled) return null
+
+        val ownText = root.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val ownDescription = root.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        // Exact matching avoids tapping a different result that merely contains the requested name.
+        if (ownText == wanted || ownDescription == wanted) return root
+
         for (i in 0 until root.childCount) {
             val child = root.getChild(i) ?: continue
             val found = findNode(child, wanted)
@@ -43,9 +46,28 @@ class NeelmAccessibilityService : AccessibilityService() {
     }
 
     private fun clickNode(node: AccessibilityNodeInfo): Boolean {
-        if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        val parent = node.parent ?: return false
-        return clickNode(parent)
+        var current: AccessibilityNodeInfo? = node
+        // Only climb a few levels to a real clickable control; never click the whole screen/root.
+        repeat(5) {
+            val candidate = current ?: return false
+            if (candidate.isVisibleToUser && candidate.isEnabled && candidate.isClickable) {
+                return candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    private fun hasExactLabel(root: AccessibilityNodeInfo, labels: Set<String>): Boolean {
+        if (!root.isVisibleToUser) return false
+        val text = root.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val description = root.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (text in labels || description in labels) return true
+        for (i in 0 until root.childCount) {
+            val child = root.getChild(i) ?: continue
+            if (hasExactLabel(child, labels)) return true
+        }
+        return false
     }
 
     companion object {
@@ -66,10 +88,26 @@ class NeelmAccessibilityService : AccessibilityService() {
             val service = instance ?: return false
             val safeLabel = label.trim()
             if (safeLabel.isEmpty() || safeLabel.length > 80) return false
-            val blocked = setOf("send", "share", "post", "delete", "call", "video call", "follow")
-            if (safeLabel.lowercase(Locale.ROOT) in blocked) return false
+            val normalizedLabel = safeLabel.lowercase(Locale.ROOT)
+            val blockedActions = setOf("send", "share", "post", "delete", "call", "video call", "follow")
+            if (blockedActions.any { action -> normalizedLabel == action || normalizedLabel.contains(action) }) return false
             val root = service.instagramRoot() ?: return false
             val node = service.findNode(root, safeLabel) ?: return false
+            return service.clickNode(node)
+        }
+
+        /**
+         * Opens a chat only from Instagram's visible inbox. The exact contact label must
+         * already be on screen; this deliberately does not search profiles or guess a row.
+         */
+        fun openInstagramChat(name: String): Boolean {
+            val service = instance ?: return false
+            val safeName = name.trim()
+            if (safeName.isEmpty() || safeName.length > 80) return false
+            val root = service.instagramRoot() ?: return false
+            val inboxMarkers = setOf("messages", "chats", "primary", "general")
+            if (!service.hasExactLabel(root, inboxMarkers)) return false
+            val node = service.findNode(root, safeName) ?: return false
             return service.clickNode(node)
         }
 
@@ -78,7 +116,15 @@ class NeelmAccessibilityService : AccessibilityService() {
             if (value.length > 2000) return false
             val root = service.instagramRoot() ?: return false
             val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-            if (!focused.isEditable) return false
+            if (!focused.isEditable || focused.isPassword) return false
+
+            // Only populate a clearly identified message/reply composer. Do not type into
+            // Instagram search, captions, comments, login fields or arbitrary focused inputs.
+            val fieldHint = focused.hintText?.toString().orEmpty()
+            val fieldDescription = focused.contentDescription?.toString().orEmpty()
+            val fieldLabel = "$fieldHint $fieldDescription".lowercase(Locale.ROOT)
+            if ("message" !in fieldLabel && "reply" !in fieldLabel) return false
+
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }

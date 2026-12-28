@@ -190,6 +190,29 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun requestAllRuntimePermissions() {
+            runOnUiThread {
+                val requested = mutableListOf(
+                    Manifest.permission.RECORD_AUDIO,
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    requested.add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                val missing = requested.distinct().filter {
+                    ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED
+                }
+                if (missing.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "All requestable Android permissions are already granted", Toast.LENGTH_SHORT).show()
+                    refreshPermissionPanel()
+                } else {
+                    generalPermissions.launch(missing.toTypedArray())
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun requestPermission(kind: String) {
             runOnUiThread {
                 when (kind) {
@@ -251,6 +274,10 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun instagramTap(label: String): Boolean =
             NeelmAccessibilityService.tapInstagramLabel(label)
+
+        @JavascriptInterface
+        fun instagramOpenChat(name: String): Boolean =
+            NeelmAccessibilityService.openInstagramChat(name)
 
         @JavascriptInterface
         fun instagramType(value: String): Boolean =
