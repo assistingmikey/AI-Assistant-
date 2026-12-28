@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var widgetHost: AppWidgetHost
     private lateinit var widgetManager: AppWidgetManager
     private var widgetContainer: LinearLayout? = null
+    private var homePage = 0
+    private var widgetPage = 0
     private var pendingWidgetId = -1
     private var speech: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
@@ -144,6 +146,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showHome() {
+        homePage = 0
         space?.visibility = View.VISIBLE
         activeTab = "home"; page.removeAllViews()
         page.requestApplyInsets()
@@ -194,6 +197,84 @@ class MainActivity : ComponentActivity() {
         page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 96))))
     }
 
+    // Five launcher pages: two editable spaces on either side of the main home.
+    private fun pageApps(index: Int): List<android.content.pm.ResolveInfo> {
+        val all = launchableApps()
+        return prefs.getString("page_apps_" + index, "").orEmpty().split(",")
+            .filter { it.isNotBlank() }.mapNotNull { pkg -> all.firstOrNull { it.activityInfo.packageName == pkg } }
+    }
+    private fun pickPageApps(index: Int) {
+        val all = launchableApps()
+        val selected = pageApps(index).map { it.activityInfo.packageName }.toMutableSet()
+        val checked = BooleanArray(all.size) { all[it].activityInfo.packageName in selected }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Page apps")
+            .setMultiChoiceItems(all.map { it.loadLabel(packageManager).toString() }.toTypedArray(), checked) { _, i, on ->
+                val pkg = all[i].activityInfo.packageName
+                if (on) selected.add(pkg) else selected.remove(pkg)
+            }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                prefs.edit().putString("page_apps_" + index, selected.joinToString(",")).apply()
+                showExtraPage(index)
+            }.show()
+    }
+    private fun pageWidgetIds(index: Int): Set<String> =
+        prefs.getStringSet("page_widgets_" + index, emptySet()).orEmpty()
+    private fun showExtraPage(index: Int) {
+        if (index == 0) { showHome(); return }
+        if (index !in -2..2) return
+        homePage = index
+        activeTab = "home"
+        space?.visibility = View.VISIBLE
+        page.removeAllViews(); page.requestApplyInsets()
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        bar.addView(textButton("‹", 24) { showExtraPage(index - 1) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        bar.addView(label("SPACE " + (index + 3) + " / 5", 12, CYAN).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(textButton("›", 24) { showExtraPage(index + 1) }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        page.addView(bar)
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        pageWidgetIds(index).forEach { raw ->
+            val id = raw.toIntOrNull() ?: return@forEach
+            widgetManager.getAppWidgetInfo(id)?.let { addWidgetView(content, id, it) }
+        }
+        val grid = GridLayout(this).apply { columnCount = prefs.getInt("drawer_columns", 4).coerceIn(3, 6) }
+        content.addView(grid)
+        pageApps(index).forEach { info ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+                setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
+                setOnLongClickListener { pickPageApps(index); true }
+            }
+            item.addView(glassIcon(info.loadIcon(packageManager)), LinearLayout.LayoutParams(dp(52), dp(52)))
+            item.addView(label(info.loadLabel(packageManager).toString(), 11, Color.WHITE).apply { gravity = Gravity.CENTER })
+            grid.addView(item, GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
+        }
+        if (pageApps(index).isEmpty() && pageWidgetIds(index).isEmpty())
+            content.addView(label("Empty space • Add apps or widgets below", 15, MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(48), 0, dp(24)) })
+        page.addView(actionButton("Edit page") { editExtraPage(index) })
+        page.addView(actionButton("Main home") { showHome() })
+    }
+    private fun editExtraPage(index: Int) {
+        val ids = pageWidgetIds(index).mapNotNull { it.toIntOrNull() }
+        val options = mutableListOf("Choose apps", "Add widget")
+        options.addAll(ids.map { "Remove widget: " + (widgetManager.getAppWidgetInfo(it)?.loadLabel(packageManager) ?: it.toString()) })
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Edit space " + (index + 3)).setItems(options.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> pickPageApps(index)
+                    1 -> { widgetPage = index; pickWidget() }
+                    else -> {
+                        val id = ids[which - 2]
+                        val remaining = pageWidgetIds(index).toMutableSet(); remaining.remove(id.toString())
+                        prefs.edit().putStringSet("page_widgets_" + index, remaining).apply()
+                        widgetHost.deleteAppWidgetId(id); showExtraPage(index)
+                    }
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (activeTab == "home" && !onOrbit) space?.swipe(ev)
         if (activeTab == "home") {
@@ -201,7 +282,16 @@ class MainActivity : ComponentActivity() {
                 android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY; onOrbit = false }
                 android.view.MotionEvent.ACTION_UP -> {
                     val dx = ev.rawX - swipeX; val dy = ev.rawY - swipeY
-                    if (!onOrbit && dy < -dp(70) && kotlin.math.abs(dx) < -dy * .65f) {
+                    if (!onOrbit && kotlin.math.abs(dx) > dp(75) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
+                        val next = (homePage + if (dx < 0) 1 else -1).coerceIn(-2, 2)
+                        if (next != homePage) {
+                            val cancel = android.view.MotionEvent.obtain(ev)
+                            cancel.action = android.view.MotionEvent.ACTION_CANCEL
+                            super.dispatchTouchEvent(cancel); cancel.recycle()
+                            showExtraPage(next); return true
+                        }
+                    }
+                    if (homePage == 0 && !onOrbit && dy < -dp(70) && kotlin.math.abs(dx) < -dy * .65f) {
                         val cancel = android.view.MotionEvent.obtain(ev)
                         cancel.action = android.view.MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel); cancel.recycle()
@@ -978,6 +1068,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun pickWidget() {
+        widgetPage = homePage
         pendingWidgetId = widgetHost.allocateAppWidgetId()
         startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId), REQ_PICK_WIDGET)
@@ -993,6 +1084,12 @@ class MainActivity : ComponentActivity() {
         container.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
     }
     private fun attachWidget(id: Int, info: android.appwidget.AppWidgetProviderInfo) {
+        if (widgetPage != 0) {
+            val key = "page_widgets_" + widgetPage
+            val ids = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
+            ids.add(id.toString()); prefs.edit().putStringSet(key, ids).apply()
+            pendingWidgetId = -1; showExtraPage(widgetPage); return
+        }
         val ids = prefs.getStringSet("widget_ids", emptySet()).orEmpty().toMutableSet(); ids.add(id.toString())
         prefs.edit().putStringSet("widget_ids", ids).apply()
         widgetContainer?.let { addWidgetView(it, id, info) } ?: showHome()
