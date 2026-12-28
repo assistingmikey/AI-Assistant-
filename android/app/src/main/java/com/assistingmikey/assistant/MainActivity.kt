@@ -229,6 +229,7 @@ class MainActivity : ComponentActivity() {
             addView(TextView(this@MainActivity).apply {
                 text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
                 Glass.clock(this); gravity = Gravity.CENTER
+                typeface = Typeface.create(prefs.getString("clock_font", "sans-serif-thin"), Typeface.NORMAL)
                 textSize = prefs.getInt("clock_size", 96).toFloat()
             })
             addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED))
@@ -249,13 +250,10 @@ class MainActivity : ComponentActivity() {
             place("dock", dock, screenW, 60, .5f, .73f)
         }
         val heart = FrameLayout(this).apply {
-            contentDescription = "Open AI workspace"; setOnClickListener { showAssistant() }
+            contentDescription = "Open AI workspace"; setOnClickListener { showWebWorkspace() }
             addView(HeartCoreView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
         }
-        place("assistant", heart, screenW, prefs.getInt("heart_height", 96), .5f, .82f)
-        place("voice", textButton("🎙  Voice", 14) { listenOnce { showAssistant(); sendPrompt(it) } }, 110, 40, .5f, 1f)
-        val greeting = label(greeting(), 13, CYAN).apply { gravity = Gravity.CENTER }
-        place("greeting", greeting, screenW, 26, .5f, 0f)
+        place("assistant", heart, screenW, prefs.getInt("heart_height", 96), .5f, .92f)
         // Keep existing widget positions in their own full-screen coordinate space.
         restoreWidgets(canvas)
         val apps = launchableApps()
@@ -1203,6 +1201,13 @@ class MainActivity : ComponentActivity() {
             })
         }
         sliderSetting("Clock size", "clock_size", 32, 128, 96)
+        content.addView(actionButton("Clock font") {
+            val fonts = arrayOf("Thin", "Light", "Regular", "Medium", "Bold", "Monospace", "Serif")
+            val families = arrayOf("sans-serif-thin", "sans-serif-light", "sans-serif", "sans-serif-medium", "sans-serif-black", "monospace", "serif")
+            android.app.AlertDialog.Builder(this).setTitle("Clock font").setItems(fonts) { _, i ->
+                prefs.edit().putString("clock_font", families[i]).apply()
+            }.setNegativeButton("Cancel", null).show()
+        })
         val ringStart = content.childCount
         sliderSetting("Orbit icon size", "orbit_size", 16, 36, 25)
         sliderSetting("Orbit width", "orbit_width", 25, 43, 40)
