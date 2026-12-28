@@ -155,7 +155,11 @@ class HomeActivity : Activity() {
     ).apply { bottomMargin = dp(18) })
 
     content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    root.addView(content, LinearLayout.LayoutParams(
+    val contentScroll = ScrollView(this).apply {
+      isFillViewport = true
+      addView(content)
+    }
+    root.addView(contentScroll, LinearLayout.LayoutParams(
       ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
     ))
     showHomeContent()
@@ -256,7 +260,9 @@ class HomeActivity : Activity() {
       val stream = contentResolver.openInputStream(android.net.Uri.parse(saved)) ?: return
       val bitmap = android.graphics.BitmapFactory.decodeStream(stream)
       stream.close()
-      if (bitmap != null) root.background = android.graphics.drawable.BitmapDrawable(resources, bitmap)
+      if (bitmap != null) root.background = android.graphics.drawable.BitmapDrawable(resources, bitmap).apply {
+        gravity = Gravity.FILL
+      }
     } catch (_: Exception) { }
   }
 
@@ -328,11 +334,12 @@ class HomeActivity : Activity() {
   private fun addAppGrid(items: List<LaunchableApp>, target: LinearLayout = content) {
     items.forEachIndexed { index, app ->
       val columns = getSharedPreferences("launcher_custom", MODE_PRIVATE).getInt("columns", 4).coerceIn(3, 6)
+      val iconSize = getSharedPreferences("launcher_custom", MODE_PRIVATE).getInt("icon_size", 42).coerceIn(32, 70)
       if (index % columns == 0) {
         target.addView(LinearLayout(this).apply {
           orientation = LinearLayout.HORIZONTAL
           tag = "launcher-row"
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(96)))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(maxOf(96, iconSize + 45))))
       }
       val row = target.getChildAt(target.childCount - 1) as LinearLayout
       val cell = LinearLayout(this).apply {
@@ -341,7 +348,6 @@ class HomeActivity : Activity() {
         setPadding(dp(3), dp(6), dp(3), dp(6))
         setOnClickListener { launchApp(app.packageName) }
       }
-      val iconSize = getSharedPreferences("launcher_custom", MODE_PRIVATE).getInt("icon_size", 42).coerceIn(32, 70)
       val appIcon = ImageView(this).apply {
         try {
           setImageDrawable(packageManager.getApplicationIcon(app.packageName))
