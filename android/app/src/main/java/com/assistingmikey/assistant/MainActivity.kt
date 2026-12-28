@@ -255,6 +255,12 @@ class MainActivity : ComponentActivity() {
         val web = android.webkit.WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.mediaPlaybackRequiresUserGesture = false
+        web.setBackgroundColor(Color.rgb(5, 9, 18))
+        web.webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun getDefaultVideoPoster(): Bitmap =
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        }
         web.settings.useWideViewPort = true
         web.settings.loadWithOverviewMode = false
         web.webViewClient = object : android.webkit.WebViewClient() {
