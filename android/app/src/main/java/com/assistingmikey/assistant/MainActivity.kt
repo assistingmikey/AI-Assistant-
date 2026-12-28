@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
         val clockCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            Glass.card(this, radius = 28, pad = 16)
+            setPadding(0, dp(8), 0, dp(16))
         }
         clockCard.addView(TextView(this).apply {
             text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
@@ -308,6 +308,7 @@ class MainActivity : ComponentActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             Glass.card(this, radius = 24, pad = 18)
+            background = rounded(Color.rgb(16, 30, 38), 24)
         }
         panel.addView(label("Launcher", 22, Color.WHITE).apply {
             setPadding(0, 0, 0, dp(12))
@@ -555,12 +556,12 @@ class MainActivity : ComponentActivity() {
         val name = field("What should I call you?", prefs.getString("name", "Mikey") ?: "")
         content.addView(name)
         val address = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Use my name", "Call me Sir", "Sir + my name"))
+            adapter = darkAdapter(listOf("Use my name", "Call me Sir", "Sir + my name"))
             setSelection(prefs.getInt("address_mode", 0).coerceIn(0, 2))
         }; content.addView(address)
         content.addView(sectionTitle("AI CONNECTION"))
         val provider = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Groq", "Gemini"))
+            adapter = darkAdapter(listOf("Groq", "Gemini"))
             setSelection(if (prefs.getString("provider", "Groq") == "Gemini") 1 else 0)
         }; content.addView(provider)
         val key = field("API key (encrypted on this device)", ""); key.inputType = 129; content.addView(key)
