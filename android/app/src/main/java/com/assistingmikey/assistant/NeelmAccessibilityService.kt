@@ -58,6 +58,18 @@ class NeelmAccessibilityService : AccessibilityService() {
         return false
     }
 
+    private fun hasExactLabel(root: AccessibilityNodeInfo, labels: Set<String>): Boolean {
+        if (!root.isVisibleToUser) return false
+        val text = root.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val description = root.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (text in labels || description in labels) return true
+        for (i in 0 until root.childCount) {
+            val child = root.getChild(i) ?: continue
+            if (hasExactLabel(child, labels)) return true
+        }
+        return false
+    }
+
     companion object {
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
         @Volatile private var instance: NeelmAccessibilityService? = null
@@ -81,6 +93,21 @@ class NeelmAccessibilityService : AccessibilityService() {
             if (blockedActions.any { action -> normalizedLabel == action || normalizedLabel.contains(action) }) return false
             val root = service.instagramRoot() ?: return false
             val node = service.findNode(root, safeLabel) ?: return false
+            return service.clickNode(node)
+        }
+
+        /**
+         * Opens a chat only from Instagram's visible inbox. The exact contact label must
+         * already be on screen; this deliberately does not search profiles or guess a row.
+         */
+        fun openInstagramChat(name: String): Boolean {
+            val service = instance ?: return false
+            val safeName = name.trim()
+            if (safeName.isEmpty() || safeName.length > 80) return false
+            val root = service.instagramRoot() ?: return false
+            val inboxMarkers = setOf("messages", "chats", "primary", "general")
+            if (!service.hasExactLabel(root, inboxMarkers)) return false
+            val node = service.findNode(root, safeName) ?: return false
             return service.clickNode(node)
         }
 
