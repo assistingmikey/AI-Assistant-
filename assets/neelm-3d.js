@@ -1,45 +1,37 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const stage=document.getElementById('avatarStage');
-const canvas=document.createElement('canvas');canvas.id='neelm3d';canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';stage.appendChild(canvas);
+const canvas=document.createElement('canvas');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';stage.appendChild(canvas);
 try{
 const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setClearColor(0,0);renderer.outputColorSpace=T.SRGBColorSpace;
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.1,100);camera.position.set(0,2.1,8.5);camera.lookAt(0,2.05,0);
-scene.add(new T.AmbientLight(0xffe9df,1.8));let light=new T.DirectionalLight(0xffe1bd,2.4);light.position.set(3,6,5);scene.add(light);let rim=new T.DirectionalLight(0x91baff,1.8);rim.position.set(-4,3,-3);scene.add(rim);
-const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.65});
-const skin=mat(0xffd8bd),hair=mat(0xe96b29),dark=mat(0x9f361b),white=mat(0xfff8eb),gold=mat(0xdab879),eye=mat(0x593b38),iris=mat(0x866052);
-function group(parent,x=0,y=0,z=0){let g=new T.Group();parent.add(g);g.position.set(x,y,z);return g}
-function mesh(p,geo,m,x,y,z){let o=new T.Mesh(geo,m);p.add(o);o.position.set(x,y,z);return o}
-function oval(p,m,x,y,z,a,b,c){let o=mesh(p,new T.SphereGeometry(1,24,18),m,x,y,z);o.scale.set(a,b,c);return o}
-function tube(p,m,pts,r){return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),24,r,10,false),m,0,0,0)}
-const root=group(scene),body=group(root,0,1.3,0),head=group(body,0,1.28,0);
-oval(body,skin,0,1.13,0,.19,.28,.17);
-oval(body,white,0,.67,0,.48,.57,.25);
-mesh(body,new T.CylinderGeometry(.39,.79,.94,40),white,0,.03,0).scale.z=.68;
-oval(head,skin,0,.38,.02,.37,.46,.32);
-oval(head,hair,0,.68,-.07,.43,.34,.38);
-const back=group(head,0,.45,-.23);
-oval(back,hair,0,-.35,-.04,.44,.78,.22);
-for(let i=0;i<7;i++){let x=(i-3)*.115;oval(back,i%2?hair:dark,x,-.66,-.05,.105,.42,.15)}
-for(let i=0;i<5;i++){let x=(i-2)*.15;let lock=oval(head,hair,x,.65,.27,.14,.25,.12);lock.rotation.z=-.4}
-for(let s of [-1,1]){oval(head,hair,s*.36,.25,.03,.12,.43,.18);oval(head,skin,s*.37,.31,0,.09,.13,.09)}
-let eyes=[];
-for(let s of [-1,1]){let e=group(head,s*.16,.39,.325);eyes.push(e);oval(e,white,0,0,0,.125,.073,.035);oval(e,iris,0,0,.032,.058,.068,.025);oval(e,eye,0,0,.052,.026,.044,.012);oval(e,white,.017,.026,.064,.016,.016,.008);tube(head,eye,[[s*.06,.49,.33],[s*.16,.52,.32],[s*.27,.49,.27]],.012)}
-oval(head,skin,0,.28,.35,.052,.065,.06);tube(head,mat(0xad645b),[[-.09,.16,.31],[0,.14,.34],[.09,.16,.31]],.012);
-// Layered fringe and a five-point hair ornament
-function starShape(radius){let sh=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,r=i%2?radius*.42:radius;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?sh.lineTo(x,y):sh.moveTo(x,y);}sh.closePath();return new T.ExtrudeGeometry(sh,{depth:.025,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:2});}
-let star=mesh(head,starShape(.095),gold,.32,.65,.34);
-for(let side of [-1,1]){
- for(let i=0;i<3;i++){let lock=oval(head,i===1?dark:hair,side*(.34+i*.025),.12-i*.12,.04-i*.04,.075,.32,.12);lock.rotation.z=side*(.12+i*.07);}
-}
-
-let arms=[];
-for(let s of [-1,1]){let a=group(body,s*.43,.98,0);arms.push(a);a.rotation.z=s*.14;oval(a,skin,0,-.29,0,.13,.34,.13);let elbow=group(a,0,-.53,0);elbow.rotation.x=-.12;oval(elbow,skin,0,-.24,0,.105,.28,.11);oval(elbow,skin,0,-.49,.015,.12,.17,.075);}
-tube(body,gold,[[-.18,1.1,.14],[0,.9,.26],[.18,1.1,.14]],.015);
-function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();root.scale.setScalar(Math.min(1,w/h*1.45));root.position.y=0;}
-resize();window.addEventListener('resize',resize);
-document.getElementById('conceptAvatar').style.display='none';
-let viewYaw=0,viewPitch=0;
-window.addEventListener('neelm-view',e=>{viewYaw=e.detail.yaw;viewPitch=e.detail.pitch;});
-if(window.neelmView){viewYaw=window.neelmView.yaw;viewPitch=window.neelmView.pitch;}
-let clock=new T.Clock();function frame(){requestAnimationFrame(frame);let t=clock.getElapsedTime();body.rotation.z=.025*Math.sin(t*.8);body.position.y=1.3+.012*Math.sin(t*1.4);head.rotation.y=.28*Math.sin(t*.42);head.rotation.x=.04*Math.sin(t*.7);back.rotation.z=.035*Math.sin(t*.9);arms.forEach((a,i)=>{a.rotation.x=.035*Math.sin(t*.8+i);});let blink=(t%6.7)>6.53;eyes.forEach(e=>e.scale.y=blink?.08:1);root.rotation.y=-viewYaw*Math.PI/180;root.rotation.x=viewPitch*Math.PI/180;renderer.render(scene,camera);}frame();
-}catch(e){canvas.remove();document.getElementById('conceptAvatar').style.display='block';console.warn('3D unavailable',e);}
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.85,8.4);camera.lookAt(0,1.85,0);
+scene.add(new T.AmbientLight(0xffeee6,1.6));for(const [c,i,x,y,z] of [[0xffe4c9,2.1,3,5,5],[0x96b8ff,1.8,-4,3,-3]]){let l=new T.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l);}
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.8,side:T.DoubleSide});
+const skin=mat(0xffd7bd), blush=mat(0xe9a69c), hair=mat(0xe76a29), shade=mat(0xa73b20), light=mat(0xffa34d), dress=mat(0xfff4e7), gold=mat(0xdca54b), ink=mat(0x60312c), iris=mat(0x9d6242), pupil=mat(0x36242b), sclera=mat(0xfff8ed);
+function group(p,x=0,y=0,z=0){let g=new T.Group();p.add(g);g.position.set(x,y,z);return g}
+function mesh(p,geo,m,x=0,y=0,z=0){let o=new T.Mesh(geo,m);p.add(o);o.position.set(x,y,z);return o}
+function oval(p,m,x,y,z,a,b,c){let o=mesh(p,new T.SphereGeometry(1,32,24),m,x,y,z);o.scale.set(a,b,c);return o}
+function line(p,m,pts,r){return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),32,r,8,false),m)}
+// Swept, tapered locks: curved surfaces rather than spherical hair pieces.
+function lock(p,m,pts,width,depth){let curve=new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v))),pos=[],idx=[];for(let i=0;i<=24;i++){let t=i/24,c=curve.getPoint(t),w=width*Math.pow(Math.sin(Math.PI*(.12+.88*t)),.7)+.001;for(let j=0;j<12;j++){let a=j*Math.PI*2/12;pos.push(c.x+w*Math.cos(a),c.y,c.z+depth*(w/width)*Math.sin(a));}}for(let i=0;i<24;i++)for(let j=0;j<12;j++){let a=i*12+j,b=i*12+(j+1)%12;idx.push(a,b,a+12,b,b+12,a+12);}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return mesh(p,g,m);}
+const root=group(scene),body=group(root,0,1.15,0),head=group(body,0,1.23,0);
+oval(body,skin,0,1.05,0,.16,.26,.15);
+oval(body,dress,0,.59,0,.43,.53,.23);
+let skirt=mesh(body,new T.CylinderGeometry(.34,.73,.93,48),dress,0,-.05,0);skirt.scale.z=.7;
+let hem=mesh(body,new T.CylinderGeometry(.72,.74,.035,48),gold,0,-.51,0);hem.scale.z=.7;
+line(body,gold,[[-.19,1.03,.12],[0,.86,.24],[.19,1.03,.12]],.014);
+oval(head,skin,0,.34,0,.35,.44,.29);
+oval(head,hair,0,.65,-.06,.39,.26,.33);
+oval(head,shade,0,.31,-.22,.37,.47,.2);
+for(let i=0;i<9;i++){let x=(i-4)*.083;lock(head,i%3===0?shade:hair,[[x,.56,-.25],[x*1.15,.15,-.31],[x*1.2,-.37,-.31],[x*1.3,-.73,-.24]],.11,.11);}
+for(let i=0;i<7;i++){let x=(i-3)*.095;lock(head,i%3===0?light:hair,[[x-.07,.78,.12],[x,.67,.27],[x+.06,.55,.29],[x+.10,.48+(i%2)*.035,.27]],.105,.055);}
+for(let s of [-1,1]){oval(head,skin,s*.34,.28,0,.075,.12,.07);for(let i=0;i<3;i++){let x=s*(.31+i*.035);lock(head,i===2?shade:hair,[[x,.61,.12],[x+s*.05,.31,.14],[x+s*.04,.02,.12],[x+s*.08,-.26-i*.08,.07]],.07,.07);}}
+let eyes=[];for(let s of [-1,1]){let e=group(head,s*.15,.35,.275);eyes.push(e);oval(e,sclera,0,0,0,.116,.068,.026);oval(e,iris,0,0,.025,.053,.064,.018);oval(e,pupil,0,0,.041,.024,.045,.012);oval(e,sclera,-.018,.028,.052,.014,.014,.007);line(e,ink,[[-.11,.01,.012],[-.06,.065,.015],[.035,.069,.015],[.11,.025,.01]],.012);line(head,shade,[[s*.06,.47,.28],[s*.15,.49,.27],[s*.24,.46,.23]],.012);oval(head,blush,s*.23,.23,.22,.055,.022,.012);}
+oval(head,skin,0,.25,.29,.036,.049,.042);line(head,ink,[[-.06,.14,.27],[0,.13,.285],[.06,.14,.27]],.008);
+function star(p,x,y,z,r){let sh=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,k=i%2?r*.42:r;let u=Math.cos(a)*k,v=Math.sin(a)*k;i?sh.lineTo(u,v):sh.moveTo(u,v);}sh.closePath();return mesh(p,new T.ExtrudeGeometry(sh,{depth:.018,bevelEnabled:true,bevelThickness:.005,bevelSize:.005,bevelSegments:2}),gold,x,y,z);}
+star(head,.29,.59,.23,.08);
+let arms=[];for(let s of [-1,1]){let a=group(body,s*.39,.89,0);arms.push(a);a.rotation.z=s*.12;oval(a,dress,0,-.08,0,.16,.18,.16);oval(a,skin,0,-.33,0,.105,.29,.105);let e=group(a,0,-.54,0);e.rotation.x=-.12;oval(e,skin,0,-.22,0,.085,.25,.085);oval(e,skin,0,-.44,.01,.09,.14,.06);}
+function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();root.scale.setScalar(Math.min(1,w/h*1.45));}
+resize();window.addEventListener('resize',resize);document.getElementById('conceptAvatar').style.display='none';
+let view=window.neelmView||{yaw:0,pitch:0};window.addEventListener('neelm-view',e=>view=e.detail);
+let clock=new T.Clock();function frame(){requestAnimationFrame(frame);let t=clock.getElapsedTime();body.position.y=1.15+.012*Math.sin(t*1.4);body.rotation.z=.015*Math.sin(t*.8);head.rotation.y=.10*Math.sin(t*.42);head.rotation.x=.025*Math.sin(t*.7);arms.forEach((a,i)=>a.rotation.x=.025*Math.sin(t*.8+i));eyes.forEach(e=>e.scale.y=(t%6.7)>6.53?.08:1);root.rotation.y=-(view.yaw||0)*Math.PI/180;root.rotation.x=(view.pitch||0)*Math.PI/180;renderer.render(scene,camera);}frame();
+}catch(e){canvas.remove();console.warn('3D unavailable',e);}
