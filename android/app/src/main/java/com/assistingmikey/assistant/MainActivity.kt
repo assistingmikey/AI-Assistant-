@@ -40,7 +40,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var page: LinearLayout
     private lateinit var widgetHost: AppWidgetHost
     private lateinit var widgetManager: AppWidgetManager
-    private var widgetContainer: LinearLayout? = null
+    private var widgetContainer: FrameLayout? = null
+    private var iconTarget: String? = null
+    private var iconRefresh: (() -> Unit)? = null
     private var homePage = 0
     private var widgetPage = 0
     private var pendingWidgetId = -1
@@ -166,7 +168,8 @@ class MainActivity : ComponentActivity() {
         })
         clockCard.addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED).apply { gravity = Gravity.CENTER })
         depth.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val widgets = FrameLayout(this)
+        widgets.minimumHeight = dp(1)
         widgetContainer = widgets
         restoreWidgets(widgets)
         if (widgets.childCount > 0) depth.addView(widgets)
@@ -189,10 +192,11 @@ class MainActivity : ComponentActivity() {
         }
         val heart = FrameLayout(this).apply {
             contentDescription = "Open AI workspace"
-            setOnClickListener { showWebWorkspace() }
+            setOnClickListener { showAssistant() }
         }
         heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
         page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 96))))
+        page.addView(textButton("🎙  Voice", 14) { listenOnce { showAssistant(); sendPrompt(it) } })
     }
 
     // Five launcher pages: two editable spaces on either side of the main home.
@@ -230,26 +234,38 @@ class MainActivity : ComponentActivity() {
         bar.addView(textButton("›", 24) { showExtraPage(index + 1) }, LinearLayout.LayoutParams(dp(42), dp(42)))
         page.addView(bar)
         val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val content = FrameLayout(this)
         scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         pageWidgetIds(index).forEach { raw ->
             val id = raw.toIntOrNull() ?: return@forEach
             widgetManager.getAppWidgetInfo(id)?.let { addWidgetView(content, id, it) }
         }
-        val grid = GridLayout(this).apply { columnCount = prefs.getInt("drawer_columns", 4).coerceIn(3, 6) }
-        content.addView(grid)
-        pageApps(index).forEach { info ->
-            val item = LinearLayout(this).apply {
+        val apps = pageApps(index)
+        val columns = prefs.getInt("drawer_columns", 4).coerceIn(3, 6)
+        val cell = (resources.displayMetrics.widthPixels - dp(28)) / columns
+        val startY = content.minimumHeight
+        apps.forEachIndexed { i, info ->
+            val pkg = info.activityInfo.packageName
+            val key = "page_app_" + index + "_" + pkg
+            val size = appSize(info)
+            val item = FrameLayout(this)
+            val body = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(4), dp(10), dp(4), dp(10))
-                setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
-                setOnLongClickListener { pickPageApps(index); true }
+                setOnClickListener { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) } }
+                addView(glassIcon(customIcon(info)), LinearLayout.LayoutParams(dp(size), dp(size)))
+                addView(label(appLabel(info), 11, Color.WHITE).apply { gravity = Gravity.CENTER })
             }
-            item.addView(glassIcon(customIcon(info)), LinearLayout.LayoutParams(dp(52), dp(52)))
-            item.addView(label(appLabel(info), 11, Color.WHITE).apply { gravity = Gravity.CENTER })
-            grid.addView(item, GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
+            item.addView(body, FrameLayout.LayoutParams(-1, -1))
+            val w = prefs.getInt(key + "_w", (cell / resources.displayMetrics.density).toInt().coerceAtLeast(80))
+            val h = prefs.getInt(key + "_h", 88)
+            val x = prefs.getInt(key + "_x", (i % columns * cell / resources.displayMetrics.density).toInt())
+            val y = prefs.getInt(key + "_y", (startY / resources.displayMetrics.density).toInt() + i / columns * 92)
+            val lp = FrameLayout.LayoutParams(dp(w), dp(h)).apply { leftMargin = dp(x); topMargin = dp(y) }
+            content.addView(item, lp)
+            content.minimumHeight = maxOf(content.minimumHeight, lp.topMargin + lp.height + dp(8))
+            installMoveResize(item, key, w, h, content) { editApp(info) { showExtraPage(index) } }
         }
-        if (pageApps(index).isEmpty() && pageWidgetIds(index).isEmpty())
+        if (apps.isEmpty() && pageWidgetIds(index).isEmpty())
             content.addView(label("Empty space • Add apps or widgets below", 15, MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(48), 0, dp(24)) })
         content.setOnLongClickListener { showLauncherMenu(); true }
         page.addView(actionButton("Edit page") { editExtraPage(index) })
@@ -505,6 +521,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Return to launcher"
             setOnClickListener { exitWorkspace() }
         }
+        stage.addView(textButton("🎙", 20) { listenOnce { showAssistant(); sendPrompt(it) } }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
         stage.addView(back, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.START).apply {
             topMargin = dp(12); leftMargin = dp(12)
         })
@@ -537,13 +554,19 @@ class MainActivity : ComponentActivity() {
         prefs.getInt("size_" + info.activityInfo.packageName, prefs.getInt("app_icon_size", 42)).coerceIn(28, 96)
     private fun customIcon(info: android.content.pm.ResolveInfo): android.graphics.drawable.Drawable {
         val pkg = prefs.getString("icon_" + info.activityInfo.packageName, null)
-        return try { if (pkg == null) info.loadIcon(packageManager) else packageManager.getApplicationIcon(pkg) }
+        val uri = prefs.getString("icon_uri_" + info.activityInfo.packageName, null)
+        return try {
+            if (uri != null) {
+                val drawable = contentResolver.openInputStream(Uri.parse(uri))?.use { android.graphics.drawable.Drawable.createFromStream(it, null) }
+                drawable ?: info.loadIcon(packageManager)
+            } else if (pkg == null) info.loadIcon(packageManager) else packageManager.getApplicationIcon(pkg)
+        }
         catch (_: Exception) { info.loadIcon(packageManager) }
     }
     private fun editApp(info: android.content.pm.ResolveInfo, refresh: () -> Unit) {
         val pkg = info.activityInfo.packageName
         android.app.AlertDialog.Builder(this).setTitle(appLabel(info))
-            .setItems(arrayOf("Rename", "Resize", "Change logo", "Reset appearance")) { _, which ->
+            .setItems(arrayOf("Rename", "Resize", "Change logo", "Upload icon", "Reset appearance")) { _, which ->
             when (which) {
                 0 -> {
                     val input = field("App name", appLabel(info))
@@ -565,10 +588,14 @@ class MainActivity : ComponentActivity() {
                     val apps = launchableApps()
                     android.app.AlertDialog.Builder(this).setTitle("Choose a logo from installed apps")
                         .setItems(apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, i ->
-                            prefs.edit().putString("icon_" + pkg, apps[i].activityInfo.packageName).apply(); refresh()
+                            prefs.edit().putString("icon_" + pkg, apps[i].activityInfo.packageName).remove("icon_uri_" + pkg).apply(); refresh()
                         }.setNegativeButton("Cancel", null).show()
                 }
-                3 -> { prefs.edit().remove("label_" + pkg).remove("size_" + pkg).remove("icon_" + pkg).apply(); refresh() }
+                3 -> {
+                    iconTarget = pkg; iconRefresh = refresh
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), REQ_ICON)
+                }
+                4 -> { prefs.edit().remove("label_" + pkg).remove("size_" + pkg).remove("icon_" + pkg).remove("icon_uri_" + pkg).apply(); refresh() }
             }
         }.show()
     }
@@ -644,7 +671,7 @@ class MainActivity : ComponentActivity() {
     private fun showAssistant() {
         activeTab = "assistant"; page.removeAllViews()
         page.addView(header("Assistant", "PRIVATE BY DESIGN • YOU CONTROL ACCESS"))
-        page.addView(LivingLightformView(this), LinearLayout.LayoutParams(-1, dp(95)))
+        page.addView(HeartCoreView(this), LinearLayout.LayoutParams(-1, dp(130)))
         page.addView(label(assistantStatus, 10, CYAN))
         val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (history.isEmpty()) addMessage(messages, "assistant", "Hello. I'm ready when you are.")
@@ -657,11 +684,12 @@ class MainActivity : ComponentActivity() {
             maxLines = 3; Glass.card(this, radius = 18, pad = 12)
         }
         row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(textButton("🎙", 20) { listenOnce { sendPrompt(it) } })
         row.addView(textButton("➤") {
             val text = input.text.toString().trim()
             if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }
         })
-        page.addView(row); page.addView(navBar())
+        page.addView(row); page.addView(textButton("Open web workspace", 14) { showWebWorkspace() }); page.addView(navBar())
         input.setOnEditorActionListener { _, _, _ ->
             val text = input.text.toString().trim()
             if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }; true
@@ -1162,15 +1190,98 @@ class MainActivity : ComponentActivity() {
         startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId), REQ_PICK_WIDGET)
     }
-    private fun restoreWidgets(container: LinearLayout) {
+    private fun restoreWidgets(container: FrameLayout) {
         prefs.getStringSet("widget_ids", emptySet()).orEmpty().forEach { raw ->
             val id = raw.toIntOrNull() ?: return@forEach
             widgetManager.getAppWidgetInfo(id)?.let { addWidgetView(container, id, it) }
         }
     }
-    private fun addWidgetView(container: LinearLayout, id: Int, info: android.appwidget.AppWidgetProviderInfo) {
+    private fun addWidgetView(container: FrameLayout, id: Int, info: android.appwidget.AppWidgetProviderInfo) {
         val view = widgetHost.createView(this, id, info); view.setAppWidget(id, info)
-        container.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+        val key = "widget_" + id
+        val width = prefs.getInt(key + "_w", 300).coerceIn(80, 600)
+        val height = prefs.getInt(key + "_h", (info.minHeight / resources.displayMetrics.density).toInt().coerceAtLeast(80)).coerceIn(64, 600)
+        val index = container.childCount
+        val x = prefs.getInt(key + "_x", 0)
+        val y = prefs.getInt(key + "_y", index * (height + 8))
+        val wrapper = FrameLayout(this)
+        wrapper.addView(view, FrameLayout.LayoutParams(-1, -1))
+        val lp = FrameLayout.LayoutParams(dp(width), dp(height)).apply { leftMargin = dp(x); topMargin = dp(y) }
+        container.addView(wrapper, lp)
+        container.minimumHeight = maxOf(container.minimumHeight, dp(y + height + 8))
+        installMoveResize(wrapper, key, width, height, container) {
+            val ids = if (homePage == 0) prefs.getStringSet("widget_ids", emptySet()).orEmpty() else pageWidgetIds(homePage)
+            if (id.toString() in ids) editHomeOrPageWidget(id)
+        }
+    }
+
+    private fun editHomeOrPageWidget(id: Int) {
+        val index = homePage
+        android.app.AlertDialog.Builder(this).setTitle("Widget")
+            .setItems(arrayOf("Resize", "Remove")) { _, which ->
+                if (which == 0) return@setItems
+                val key = if (index == 0) "widget_ids" else "page_widgets_" + index
+                val ids = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
+                ids.remove(id.toString()); prefs.edit().putStringSet(key, ids).apply()
+                widgetHost.deleteAppWidgetId(id); showExtraPage(index)
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun installMoveResize(item: View, key: String, initialW: Int, initialH: Int, container: FrameLayout, onEdit: () -> Unit) {
+        // A separate handle leaves the widget's own controls usable.
+        val wrapper = item as FrameLayout
+        val handle = TextView(this).apply {
+            text = "⠿"; gravity = Gravity.CENTER; textSize = 16f; setTextColor(CYAN)
+            background = rounded(Color.argb(190, 16, 30, 48), 10)
+            contentDescription = "Move or resize"
+        }
+        wrapper.addView(handle, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.END or Gravity.TOP))
+        handle.setOnClickListener { onEdit() }
+        handle.setOnTouchListener(object : View.OnTouchListener {
+            var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
+            override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
+                val lp = wrapper.layoutParams as FrameLayout.LayoutParams
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        downX = e.rawX; downY = e.rawY; startX = lp.leftMargin; startY = lp.topMargin; moved = false
+                        v.parent.requestDisallowInterceptTouchEvent(true); return true
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX; val dy = e.rawY - downY
+                        if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > dp(5)) moved = true
+                        if (moved) {
+                            lp.leftMargin = (startX + dx).toInt().coerceIn(0, (container.width - lp.width).coerceAtLeast(0))
+                            lp.topMargin = (startY + dy).toInt().coerceAtLeast(0); wrapper.layoutParams = lp
+                            container.minimumHeight = maxOf(container.minimumHeight, lp.topMargin + lp.height + dp(8))
+                        }; return true
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        v.parent.requestDisallowInterceptTouchEvent(false)
+                        if (moved) prefs.edit().putInt(key + "_x", (lp.leftMargin / resources.displayMetrics.density).toInt())
+                            .putInt(key + "_y", (lp.topMargin / resources.displayMetrics.density).toInt()).apply()
+                        else if (e.actionMasked == android.view.MotionEvent.ACTION_UP) resizeItem(key, initialW, initialH, wrapper, container, onEdit)
+                        return true
+                    }
+                }; return false
+            }
+        })
+    }
+
+    private fun resizeItem(key: String, w: Int, h: Int, item: FrameLayout, container: FrameLayout, onEdit: () -> Unit) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), 0) }
+        val width = SeekBar(this).apply { max = 520; progress = w.coerceIn(80, 600) - 80 }
+        val height = SeekBar(this).apply { max = 536; progress = h.coerceIn(64, 600) - 64 }
+        box.addView(label("Width", 14, CYAN)); box.addView(width)
+        box.addView(label("Height", 14, CYAN)); box.addView(height)
+        android.app.AlertDialog.Builder(this).setTitle("Size and position").setView(box)
+            .setNeutralButton("More") { _, _ -> onEdit() }
+            .setNegativeButton("Cancel", null).setPositiveButton("Apply") { _, _ ->
+                val nw = width.progress + 80; val nh = height.progress + 64
+                prefs.edit().putInt(key + "_w", nw).putInt(key + "_h", nh).apply()
+                val lp = item.layoutParams as FrameLayout.LayoutParams
+                lp.width = dp(nw).coerceAtMost(container.width.coerceAtLeast(dp(80))); lp.height = dp(nh); item.layoutParams = lp
+                container.minimumHeight = maxOf(container.minimumHeight, lp.topMargin + lp.height + dp(8))
+            }.show()
     }
     private fun attachWidget(id: Int, info: android.appwidget.AppWidgetProviderInfo) {
         if (widgetPage != 0) {
@@ -1182,7 +1293,7 @@ class MainActivity : ComponentActivity() {
         val ids = prefs.getStringSet("widget_ids", emptySet()).orEmpty().toMutableSet(); ids.add(id.toString())
         prefs.edit().putStringSet("widget_ids", ids).apply()
         pendingWidgetId = -1
-        widgetContainer?.let { addWidgetView(it, id, info) } ?: showHome()
+        showHome()
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -1191,6 +1302,14 @@ class MainActivity : ComponentActivity() {
                 widgetHost.deleteAppWidgetId(pendingWidgetId)
                 pendingWidgetId = -1
             }
+            return
+        }
+        if (requestCode == REQ_ICON) {
+            val uri = data?.data ?: return
+            val pkg = iconTarget ?: return
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            prefs.edit().putString("icon_uri_" + pkg, uri.toString()).apply()
+            iconRefresh?.invoke(); iconTarget = null; iconRefresh = null
             return
         }
         if (requestCode in listOf(411, 412, 414)) {
@@ -1435,6 +1554,7 @@ class MainActivity : ComponentActivity() {
         private const val REQ_CONFIG_WIDGET = 402
         private const val REQ_WALLPAPER = 403
         private const val REQ_MIC = 404
+        private const val REQ_ICON = 405
         private const val ACTION_WAKE = "com.assistingmikey.assistant.WAKE"
         private const val ACTION_COMMAND = "com.assistingmikey.assistant.COMMAND"
         private val CYAN = Color.rgb(92, 222, 232)
