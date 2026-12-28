@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm</title>
+<title>⚚ Neelm · v24</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -295,7 +295,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 <div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
- <div class="headActions"><span class="status" id="status">● ONLINE</span></div>
+ <div class="headActions"><span class="status" id="status">● ONLINE · v24</span></div>
 </header>
 
 
@@ -309,7 +309,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  <div class="controls">
   <button id="attach" type="button" aria-label="Add attachment" aria-expanded="false"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E6E7EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><div id="attachMenu" hidden><button type="button" id="pickFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Choose file</button><input type="file" id="filePick" hidden></div><input id="msg" placeholder="Message..." autocomplete="off">
   
-  <button id="send" onclick="send()" aria-label="Voice input">⚚</button>
+  <button id="send" type="button" aria-label="Voice input">⚚</button>
  </div>
 
  </section>
@@ -770,7 +770,7 @@ async function send() {
  } finally {
   busy = false;
   thinking.textContent = "";
-  status.textContent = "● ONLINE";
+  status.textContent = "● ONLINE · v24";
   document.getElementById("send").disabled = false;
  }
 }
@@ -870,6 +870,7 @@ function updateBar(){
 window.addEventListener("pageshow",updateBar);
 setInterval(updateBar,250);
 sendButton.onclick=()=>{if(msg.value.trim())send();else listen();};
+window.addEventListener("error",e=>{if(e.message)reportVoice("App error: "+e.message);});
 updateBar();
 const attach=document.getElementById("attachMenu");
 document.getElementById("attach").onclick=()=>{
