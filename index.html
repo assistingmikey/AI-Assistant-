@@ -292,7 +292,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 </style>
 <style>#wallpaper{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;background:#000}body{background:#000}</style></head>
 <body>
-<video id="wallpaper" autoplay muted loop playsinline aria-hidden="true"><source src="assets/VID_28_12_2026_12_11_33.mp4" type="video/mp4"></video><div id="avatarAction" aria-hidden="true"></div>
+<video id="wallpaper" autoplay loop playsinline aria-hidden="true"><source src="assets/VID_28_12_2026_12_11_33.mp4" type="video/mp4"></video><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
  <div class="headActions"><span class="status" id="status">● ONLINE · v29</span></div>
@@ -875,5 +875,20 @@ msg.addEventListener("keydown",e => {
 render();
 </script>
 
+<style>
+.pageDots{width:max-content;max-width:90%;align-self:center;margin:4px auto 8px;padding:9px 16px;border-radius:24px;background:linear-gradient(145deg,rgba(210,225,255,.20),rgba(40,55,85,.16));border:1px solid rgba(230,240,255,.28);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 1px #ffffff40,0 6px 20px #0004}
+.workspace>.panel{background:linear-gradient(145deg,rgba(175,198,235,.19),rgba(20,32,58,.28));border:1px solid rgba(210,225,255,.27);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 1px 1px #ffffff30,0 8px 24px #0003}
+</style>
+<script>
+(function(){
+ const v=document.getElementById('wallpaper');
+ if(!v)return;
+ v.volume=0.15;
+ function play(){v.muted=false;const p=v.play();if(p)p.catch(()=>{});}
+ play();
+ document.addEventListener('pointerdown',play);
+ document.addEventListener('keydown',play);
+})();
+</script>
 </body>
 </html>
