@@ -5,6 +5,8 @@ const root = path.resolve("upstream/jarvis/jarvis-studio-gui/src");
 const settingsPath = path.join(root, "components/Settings.jsx");
 const componentPath = path.join(root, "components/FullAccess.jsx");
 fs.copyFileSync("patches/full-access/FullAccess.jsx", componentPath);
+fs.copyFileSync("patches/personalization/AboutYou.jsx", path.join(root, "components/AboutYou.jsx"));
+fs.copyFileSync("patches/personalization/profile.ts", path.join(root, "brain/memory/profile.ts"));
 let settings = fs.readFileSync(settingsPath, "utf8");
 
 const importAnchor = 'import SetupCheck from "./SetupCheck";';
