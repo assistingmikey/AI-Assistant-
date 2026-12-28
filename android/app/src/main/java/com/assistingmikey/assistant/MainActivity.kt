@@ -225,7 +225,6 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(13), dp(10), dp(13), dp(10))
         }
         row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(textButton("🎙") { listenOnce { input.setText(it); input.setSelection(input.length()) } })
         row.addView(textButton("➤") {
             val text = input.text.toString().trim()
             if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }
@@ -428,19 +427,6 @@ class MainActivity : ComponentActivity() {
         content.addView(sectionTitle("VOICE"))
         val voice = Switch(this).apply { text = "Speak assistant replies"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("voice_replies", true) }
         content.addView(voice)
-        val wake = Switch(this).apply { text = "Background wake-word listening"; setTextColor(Color.WHITE) }
-        content.addView(wake)
-        wake.setOnCheckedChangeListener { _, checked ->
-            if (checked) {
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); wake.isChecked = false
-                } else try { ContextCompat.startForegroundService(this, Intent(this, WakeService::class.java)) }
-                catch (_: Exception) { wake.isChecked = false }
-            } else stopService(Intent(this, WakeService::class.java))
-        }
-        content.addView(sectionTitle("ANDROID ACCESS"))
-        content.addView(actionButton("Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
-        content.addView(actionButton("Notification access settings") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
         content.addView(actionButton("App permissions") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) })
         content.addView(actionButton("Save settings") {
             val encrypted = if (key.text.toString().isNotBlank()) encrypt(key.text.toString().trim()) else prefs.getString("api_key", "") ?: ""
