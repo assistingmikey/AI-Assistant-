@@ -389,6 +389,8 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  </div>
  <section id="fullAccessPanel" class="fullAccessPanel" hidden>
   <div class="accessIntro">Choose what Neelm can use. Android will ask separately for each permission.</div>
+  <button type="button" class="accessRefresh" onclick="requestAllNeelmRuntimeAccess()">Request available Android permissions</button>
+  <p class="accessFoot">This requests microphone, location and notification permissions that Android can prompt for. Media access and on-screen control must still be enabled in their own Android settings screens.</p>
   <div class="accessRow"><div><strong>Microphone</strong><small>Voice commands and wake word</small><span id="accessMic" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('microphone')">Grant</button></div>
   <div class="accessRow"><div><strong>Location</strong><small>Answer location requests</small><span id="accessLocation" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('location')">Grant</button></div>
   <div class="accessRow"><div><strong>Notifications</strong><small>Show listening status and alerts</small><span id="accessNotifications" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('notifications')">Grant</button></div>
@@ -549,6 +551,16 @@ function refreshNeelmAccess() {
   set("accessMedia",s.media);
   set("accessAccessibility",s.accessibility);
  }catch(e){console.warn("Permission status unavailable",e);}
+}
+function requestAllNeelmRuntimeAccess() {
+ if(!window.AndroidAssistant || typeof AndroidAssistant.requestAllRuntimePermissions!=="function"){
+  thinking.textContent="Install the Neelm Android app to request phone permissions.";
+  return;
+ }
+ try{
+  AndroidAssistant.requestAllRuntimePermissions();
+  setTimeout(refreshNeelmAccess,900);
+ }catch(e){thinking.textContent="Could not open Android permission requests.";}
 }
 function requestNeelmAccess(kind) {
  if(!window.AndroidAssistant || typeof AndroidAssistant.requestPermission!=="function"){
