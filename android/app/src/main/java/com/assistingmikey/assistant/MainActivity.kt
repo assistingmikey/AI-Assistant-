@@ -174,27 +174,24 @@ class MainActivity : ComponentActivity() {
         val space = FrameLayout(this)
         space.addView(OrbitView(this), FrameLayout.LayoutParams(-1, -1))
         page.addView(space, LinearLayout.LayoutParams(-1, 0, 1f))
-        val dock = LinearLayout(this).apply {
-            gravity = Gravity.CENTER; Glass.card(this, radius = 36, pad = 8)
-        }
-        val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
-            .filter { it.activityInfo.packageName != packageName }.distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }.take(3)
-        apps.forEach { info ->
-            val item = glassIcon(info.loadIcon(packageManager)).apply {
-                contentDescription = info.loadLabel(packageManager).toString()
-                setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
+        if (prefs.getBoolean("dock_visible", true)) {
+            val dock = LinearLayout(this).apply { gravity = Gravity.CENTER; Glass.card(this, radius = 32, pad = 6) }
+            dockPackages().forEach { info ->
+                val item = glassIcon(info.loadIcon(packageManager)).apply {
+                    contentDescription = info.loadLabel(packageManager).toString()
+                    setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
+                }
+                dock.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
-            dock.addView(item, LinearLayout.LayoutParams(0, dp(54), 1f))
+            if (prefs.getBoolean("dock_drawer", true)) dock.addView(textButton("▦", 22) { showApps() }.apply { contentDescription = "All apps" }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            if (dock.childCount > 0) page.addView(dock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
-        dock.addView(textButton("▦", 24) { showApps() }.apply { contentDescription = "All apps" }, LinearLayout.LayoutParams(0, dp(54), 1f))
-        page.addView(dock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         val heart = FrameLayout(this).apply {
             contentDescription = "Open AI workspace"
             setOnClickListener { showWebWorkspace() }
         }
         heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
-        page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 72))))
+        page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 96))))
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -232,6 +229,28 @@ class MainActivity : ComponentActivity() {
         val saved = prefs.getString("orbit_apps", null) ?: return all.take(6)
         val packages = saved.split(",")
         return all.filter { it.activityInfo.packageName in packages }.take(8)
+    }
+
+    private fun dockPackages(): List<android.content.pm.ResolveInfo> {
+        val all = launchableApps()
+        val saved = prefs.getString("dock_apps", null) ?: return all.take(3)
+        return saved.split(",").filter { it.isNotBlank() }.mapNotNull { pkg -> all.firstOrNull { it.activityInfo.packageName == pkg } }
+    }
+    private fun pickDockApps() {
+        val all = launchableApps()
+        val selected = dockPackages().map { it.activityInfo.packageName }.toMutableList()
+        val checked = BooleanArray(all.size) { all[it].activityInfo.packageName in selected }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Home shortcuts (up to 4)")
+            .setMultiChoiceItems(all.map { it.loadLabel(packageManager).toString() }.toTypedArray(), checked) { dialog, index, on ->
+                val pkg = all[index].activityInfo.packageName
+                if (on && selected.size >= 4) {
+                    (dialog as android.app.AlertDialog).listView.setItemChecked(index, false)
+                    Toast.makeText(this, "Choose up to 4 shortcuts", Toast.LENGTH_SHORT).show()
+                } else if (on) { if (pkg !in selected) selected.add(pkg) } else selected.remove(pkg)
+            }
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ -> prefs.edit().putString("dock_apps", selected.joinToString(",")).apply() }.show()
     }
 
     private fun pickOrbitApps() {
@@ -882,7 +901,18 @@ class MainActivity : ComponentActivity() {
         })
         content.addView(ring)
         content.addView(sectionTitle("HOME EXPERIENCE"))
-        sliderSetting("AI heart height", "heart_height", 64, 160, 72)
+        content.addView(Switch(this).apply {
+            text = "Show shortcut dock"; setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("dock_visible", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("dock_visible", checked).apply() }
+        })
+        content.addView(actionButton("Choose dock apps") { pickDockApps() })
+        content.addView(Switch(this).apply {
+            text = "Show app drawer in dock"; setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("dock_drawer", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("dock_drawer", checked).apply() }
+        })
+        sliderSetting("AI core height", "heart_height", 64, 160, 96)
         sliderSetting("Wallpaper dimming", "wallpaper_dim", 0, 220, 160)
         content.addView(label("App drawer columns", 12, MUTED))
         val columns = Spinner(this).apply {
@@ -1122,31 +1152,54 @@ class MainActivity : ComponentActivity() {
         }
         return super.onKeyDown(keyCode, event)
     }
+    // A projected, rotating light core; the entire surface opens the AI workspace.
     private inner class HeartCoreView(context: Context) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val heart = Path()
-        private var phase = 0f
+        private val path = Path()
+        private var angle = 0f
+        private fun sn(v: Float) = kotlin.math.sin(v.toDouble()).toFloat()
+        private fun cs(v: Float) = kotlin.math.cos(v.toDouble()).toFloat()
         override fun onDraw(canvas: Canvas) {
-            val cx = width / 2f; val cy = height / 2f
-            val r = minOf(height * .39f, width * .20f)
-            val pulse = 1f + .035f * kotlin.math.sin(phase.toDouble()).toFloat()
-            canvas.save(); canvas.translate(cx, cy); canvas.scale(pulse, pulse)
-            heart.reset()
-            heart.moveTo(0f, r * .78f)
-            heart.cubicTo(-r * .35f, r * .48f, -r, r * .05f, -r, -r * .35f)
-            heart.cubicTo(-r, -r * .95f, -r * .35f, -r * 1.05f, 0f, -r * .53f)
-            heart.cubicTo(r * .35f, -r * 1.05f, r, -r * .95f, r, -r * .35f)
-            heart.cubicTo(r, r * .05f, r * .35f, r * .48f, 0f, r * .78f)
-            heart.close()
-            p.style = Paint.Style.STROKE
-            p.color = Color.argb(50, 76, 175, 255); p.strokeWidth = dp(9).toFloat()
-            canvas.drawPath(heart, p)
-            p.color = Color.argb(200, 100, 220, 255); p.strokeWidth = dp(2).toFloat()
-            canvas.drawPath(heart, p)
+            super.onDraw(canvas)
+            val x = width / 2f; val y = height / 2f
+            val r = minOf(height * .32f, width * .15f)
+            if (r <= 0f) return
             p.style = Paint.Style.FILL
-            p.color = Color.argb(90, 32, 100, 190)
-            canvas.drawPath(heart, p)
-            canvas.restore(); phase += .07f; postInvalidateDelayed(32)
+            p.shader = RadialGradient(x, y, r * 1.85f, intArrayOf(0x6654DFFF, 0x224879FF, 0x00000000), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y, r * 1.85f, p)
+            p.shader = RadialGradient(x - r * .3f, y - r * .4f, r * 1.5f, intArrayOf(0xFFB2F6FF.toInt(), 0xFF277DB8.toInt(), 0xFF111E43.toInt(), 0xFF060C21.toInt()), floatArrayOf(0f, .32f, .72f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(x, y, r, p); p.shader = null
+            p.style = Paint.Style.STROKE; p.strokeWidth = r * .012f
+            fun curve(color: Int, point: (Float) -> Pair<Float, Float>) {
+                path.reset()
+                for (i in 0..64) {
+                    val t = i * Math.PI.toFloat() * 2f / 64f
+                    val (px, py) = point(t)
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                p.color = color; canvas.drawPath(path, p)
+            }
+            canvas.save(); path.reset(); path.addCircle(x, y, r, Path.Direction.CW); canvas.clipPath(path)
+            for (j in 0..7) {
+                val a = angle + j * Math.PI.toFloat() / 8f
+                curve(0x667BEAFF) { t -> Pair(x + r * sn(t) * cs(a), y + r * cs(t)) }
+            }
+            for (j in -2..2) {
+                val dy = j * r * .31f
+                val rr = kotlin.math.sqrt((r * r - dy * dy).coerceAtLeast(0f))
+                curve(0x4477DFFF) { t -> Pair(x + rr * cs(t), y + dy + rr * .16f * sn(t)) }
+            }
+            canvas.restore()
+            for (j in 0..1) {
+                canvas.save(); canvas.rotate(if (j == 0) -20f else 24f, x, y)
+                val rx = r * (1.38f + j * .15f); val ry = r * (.29f + j * .08f)
+                p.style = Paint.Style.STROKE; p.color = if (j == 0) 0xAA70E7FF.toInt() else 0x777F8AFF
+                p.strokeWidth = r * .025f; canvas.drawOval(x - rx, y - ry, x + rx, y + ry, p)
+                p.style = Paint.Style.FILL; p.color = 0xFFC0F7FF.toInt()
+                val t = angle * 1.7f + j * 2f
+                canvas.drawCircle(x + rx * cs(t), y + ry * sn(t), r * .055f, p); canvas.restore()
+            }
+            angle = (angle + .018f) % (Math.PI.toFloat() * 2f); postInvalidateDelayed(32)
         }
     }
 
