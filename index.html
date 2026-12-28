@@ -273,6 +273,12 @@ header,main{position:relative;z-index:1}
 #conceptAvatar{position:absolute;bottom:-5%;left:50%;height:94%;width:auto;max-width:90%;object-fit:contain;transform:translateX(-50%);opacity:.94;filter:drop-shadow(0 0 16px #d9875833)}
 #avatarStage model-viewer:not([src]){display:none}
 </style>
+<style>
+.controls{touch-action:manipulation;position:relative;z-index:4;isolation:isolate;flex-shrink:0}
+.controls input#msg{touch-action:manipulation;pointer-events:auto;user-select:text}
+.controls button#send,.controls button#attach{min-width:44px!important;width:44px!important;height:44px!important;flex:0 0 44px!important}
+.workspace>.conversation{touch-action:manipulation}
+</style>
 </head>
 <body>
 <div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
@@ -336,6 +342,8 @@ function draw(){
  track.style.transform="translateZ("+(-radius)+"px) rotateX("+pitch+"deg) rotateY("+(-yaw)+"deg)";
  pages.forEach((p,i)=>{
   p.style.transform="translate(-50%,-50%) rotateY("+angles[i]+"deg) translateZ("+radius+"px)";
+ const active=angles.reduce((best,v,j)=>Math.abs(v-yaw)<Math.abs(angles[best]-yaw)?j:best,1);
+ p.style.pointerEvents=i===active?"auto":"none"; p.inert=i!==active;
  });
  const nearest=angles.reduce((best,v,i)=>Math.abs(v-yaw)<Math.abs(angles[best]-yaw)?i:best,1);
  document.querySelectorAll(".pageDots button").forEach((d,i)=>d.classList.toggle("active",i===nearest));
