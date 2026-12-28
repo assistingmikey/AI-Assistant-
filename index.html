@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm · v29</title>
+<title>⚚ Neelm · v30</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -290,9 +290,9 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 #voiceStatus{position:fixed;left:12px;right:12px;z-index:1001;text-align:center;color:white;background:#202536;border-radius:12px;padding:6px;font:13px Arial;pointer-events:none}
 #voiceStatus:empty{display:none}
 </style>
-</head>
+<style>#wallpaper{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;background:#000}body{background:#000}</style></head>
 <body>
-<div id="avatarStage" style="visibility:visible"><img id="conceptAvatar" src="assets/neelm-concept.svg" style="display:none" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
+<video id="wallpaper" autoplay muted loop playsinline aria-hidden="true"><source src="assets/wallpaper.mp4" type="video/mp4"></video><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
  <div class="headActions"><span class="status" id="status">● ONLINE · v29</span></div>
@@ -313,7 +313,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  </div>
 
  </section>
- <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div> <details class="config"><summary>Settings &amp; voice</summary><div class="settings"><label><input type="checkbox" id="showPrototype" checked> Show 3D prototype</label></div><div class="settings"><label>3D character (.glb)<input id="avatarFile" type="file" accept=".glb,model/gltf-binary"></label></div><p class="muted" id="avatarStatus">Choose a rigged character model to display it.</p>
+ <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div> <details class="config"><summary>Settings &amp; voice</summary>
  <div class="settings">
   <input id="key" type="password" placeholder="Gemini API key">
   <button onclick="toggleKey()">Show</button>
@@ -578,23 +578,7 @@ function getLocation() {
 }
 
 // OPEN APPS AND WEBSITES
-const avatar = document.getElementById("neelmAvatar");
- document.getElementById("showPrototype").addEventListener("change",e=>{document.getElementById("avatarStage").style.visibility=e.target.checked?"visible":"hidden";});
-let avatarUrl = null;
-document.getElementById("avatarFile").addEventListener("change", e => {
- const file=e.target.files[0]; if(!file)return;
- if(avatarUrl)URL.revokeObjectURL(avatarUrl);
- avatarUrl=URL.createObjectURL(file);
- document.getElementById("avatarStatus").textContent="Loading character…";
- avatar.src=avatarUrl;
-});
-avatar.addEventListener("load",()=>{
- document.getElementById("conceptAvatar").style.display="none";
- const clips=avatar.availableAnimations || [];
- document.getElementById("avatarStatus").textContent="Character loaded. Animation clips: "+(clips.join(", ")||"none");
- if(clips.length){avatar.animationName=clips[0];avatar.play();}
-});
-avatar.addEventListener("error",()=>{document.getElementById("conceptAvatar").style.display="block";document.getElementById("avatarStatus").textContent="Could not load this model. Try a valid GLB file.";});
+
 function tossApp(name){
  const icon=document.getElementById("avatarAction");
  icon.textContent=({"youtube":"▶","instagram":"◎","google":"G","whatsapp":"☎","whatsapp business":"☎"})[name]||"✦";
@@ -618,7 +602,7 @@ function openApp(name) {
  }
 
  add("ai","Trying to open " + name + "...");
- if(avatar.src)tossApp(name);
+ tossApp(name);
 
  // In the Android wrapper, hand the URL to the native app launcher.
  // In a normal browser, keep the existing website-opening behavior.
@@ -890,6 +874,6 @@ msg.addEventListener("keydown",e => {
 
 render();
 </script>
-<script type="module" src="assets/neelm-3d.js" onerror="document.getElementById('conceptAvatar').style.display='block'"></script>
+
 </body>
 </html>
