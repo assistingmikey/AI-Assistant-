@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private fun buildShell() {
         root = FrameLayout(this)
         val wallpaper = prefs.getString("wallpaper_uri", null)
+        if (wallpaper.isNullOrBlank()) Polish.background(root)
         if (!wallpaper.isNullOrBlank()) {
             try {
                 root.addView(ImageView(this).apply {
@@ -98,7 +99,7 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.argb(prefs.getInt("wallpaper_dim", 160), 5, 9, 18), Color.argb(prefs.getInt("wallpaper_dim", 160), 10, 19, 36), Color.argb(prefs.getInt("wallpaper_dim", 160), 4, 8, 16)))
+                intArrayOf(if (wallpaper.isNullOrBlank()) Color.TRANSPARENT else Color.argb(prefs.getInt("wallpaper_dim", 160), 5, 9, 18), if (wallpaper.isNullOrBlank()) Color.TRANSPARENT else Color.argb(prefs.getInt("wallpaper_dim", 160), 10, 19, 36), if (wallpaper.isNullOrBlank()) Color.TRANSPARENT else Color.argb(prefs.getInt("wallpaper_dim", 160), 4, 8, 16)))
         }, FrameLayout.LayoutParams(-1, -1))
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -171,7 +172,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { showWebWorkspace() }
         }
         heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
-        page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 94))))
+        page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 72))))
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -201,24 +202,25 @@ class MainActivity : ComponentActivity() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
         ).filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString() }.take(prefs.getInt("orbit_count", 8))
+            .sortedBy { it.loadLabel(packageManager).toString() }.take(6)
         private val icons = apps.map { it.loadIcon(packageManager) }
         private val points = mutableListOf<Pair<Float, Float>>()
-        private val palette = intArrayOf(CYAN, Color.MAGENTA, Color.rgb(255,170,65), Color.rgb(125,100,255))
+        
         private var phase = 0f
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             if (w <= 0 || h <= 0) return
-            val cx = w / 2; val cy = h * .58f
+            val cx = w / 2; val cy = h * .50f
             if (prefs.getBoolean("grid_visible", true)) {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f
                 paint.color = Color.argb(55, 105, 100, 220)
                 for (i in -8..8) c.drawLine(cx + i * w / 12f, h * .70f, cx + i * w / 5f, h, paint)
                 for (i in 0..7) { val y = h * (.70f + i * .30f / 7f); c.drawLine(0f, y, w, y, paint) }
             }
-            val rx = w * (prefs.getInt("orbit_width", 40) / 100f); val ry = h * .34f
+            val radius = minOf(dp(prefs.getInt("orbit_size", 25)).toFloat(), w * .10f, h * .13f)
+            val rx = w * (prefs.getInt("orbit_width", 40) / 100f); val ry = minOf(h * .34f, (h / 2 - radius - dp(4)).coerceAtLeast(0f))
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1).toFloat()
-            paint.color = Color.argb(100, 100, 160, 255)
+            paint.color = Polish.accent; paint.alpha = 100
             c.drawOval(cx-rx, cy-ry, cx+rx, cy+ry, paint)
             c.drawOval(cx-rx*.66f, cy-ry*.66f, cx+rx*.66f, cy+ry*.66f, paint)
             points.clear()
@@ -227,11 +229,10 @@ class MainActivity : ComponentActivity() {
                 val x = cx + rx * kotlin.math.cos(angle).toFloat()
                 val y = cy + ry * kotlin.math.sin(angle).toFloat()
                 points.add(x to y)
-                val radius = minOf(dp(prefs.getInt("orbit_size", 25)).toFloat(), w * .10f)
                 paint.style = Paint.Style.FILL
                 paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x,y,radius,paint)
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
-                paint.color = palette[i % palette.size]; c.drawCircle(x,y,radius,paint)
+                paint.color = Polish.accent; c.drawCircle(x,y,radius,paint)
                 val d = icons[i]; val size = (radius * .95f).toInt()
                 d.setBounds((x-size/2).toInt(), (y-size/2).toInt(), (x+size/2).toInt(), (y+size/2).toInt()); d.draw(c)
             }
@@ -790,6 +791,7 @@ class MainActivity : ComponentActivity() {
         setImageDrawable(icon)
         scaleType = ImageView.ScaleType.FIT_CENTER
         Glass.card(this, radius = 16, pad = 7)
+        Polish.roundIcon(this)
     }
 
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
