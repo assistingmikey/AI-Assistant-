@@ -488,6 +488,7 @@ class MainActivity : ComponentActivity() {
 
     private inner class OrbitView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val flame = android.graphics.Path()
         private val apps = orbitApps()
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val icons = apps.map { info ->
@@ -511,7 +512,30 @@ class MainActivity : ComponentActivity() {
 
         private fun rx() = (width * (prefs.getInt("orbit_width", 40) / 100f)).coerceAtLeast(1f)
         private fun iconRadius() = minOf(dp(prefs.getInt("orbit_size", 25)).toFloat(), width * .10f, height * .13f)
-        private fun ry() = minOf(height * .34f, (height / 2 - iconRadius() - dp(4)).coerceAtLeast(1f))
+        private fun ry() = minOf(height * .34f, (height / 2 - iconRadius() * 1.7f - dp(4)).coerceAtLeast(1f))
+
+        private fun drawFlame(c: Canvas, x: Float, y: Float, r: Float, index: Int) {
+            val t = android.os.SystemClock.uptimeMillis() % 100000 / 1000f * 3f + index * 1.7f
+            flame.reset()
+            for (i in 0..60) {
+                val a = i / 60f * 6.2832f
+                val wave = 1.08f + .07f * kotlin.math.sin(3 * a + t) + .05f * kotlin.math.sin(5 * a - t * 1.4f)
+                val up = maxOf(0f, -kotlin.math.sin(a))
+                val tip = up * up * up * up * up * up
+                val px = x + kotlin.math.cos(a) * r * wave + kotlin.math.sin(t * 1.3f) * r * .3f * tip
+                val py = y + kotlin.math.sin(a) * r * wave - r * .5f * tip
+                if (i == 0) flame.moveTo(px, py) else flame.lineTo(px, py)
+            }
+            flame.close()
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(215, 8, 48, 54); c.drawPath(flame, paint)
+            paint.style = Paint.Style.STROKE
+            paint.color = Color.argb(35, 0, 255, 240); paint.strokeWidth = r * .42f; c.drawPath(flame, paint)
+            paint.color = Color.argb(80, 0, 255, 240); paint.strokeWidth = r * .24f; c.drawPath(flame, paint)
+            paint.color = Color.rgb(3, 14, 18); paint.strokeWidth = r * .14f; c.drawPath(flame, paint)
+            paint.color = Color.rgb(60, 245, 235); paint.strokeWidth = r * .05f; c.drawPath(flame, paint)
+        }
         private fun touchAngle(x: Float, y: Float) =
             kotlin.math.atan2((y - height / 2f) / ry(), (x - width / 2f) / rx())
 
@@ -544,10 +568,7 @@ class MainActivity : ComponentActivity() {
                 val x = cx + rx * kotlin.math.cos(a)
                 val y = cy + ry * kotlin.math.sin(a)
                 points.add(x to y)
-                paint.style = Paint.Style.FILL
-                paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x, y, radius, paint)
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
-                paint.color = Polish.accent; c.drawCircle(x, y, radius, paint)
+                drawFlame(c, x, y, radius, i)
                 val size = minOf(radius * 1.65f, dp(appSize(apps[i])).toFloat()).toInt()
                 c.drawBitmap(icons[i], null, android.graphics.RectF(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f), iconPaint)
             }
