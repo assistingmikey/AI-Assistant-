@@ -537,7 +537,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 0, 0, dp(12))
         })
         val dialog = android.app.Dialog(this)
-        listOf("All apps" to { showApps() }, "Customize" to { showCustomize() },
+        listOf("All apps" to { showApps() }, "Edit home widgets" to { editHomeWidgets() }, "Customize" to { showCustomize() },
             "Settings" to { showSettings() }).forEach { (title, action) ->
             panel.addView(actionButton(title) { dialog.dismiss(); action() })
         }
@@ -1067,6 +1067,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun editHomeWidgets() {
+        val ids = prefs.getStringSet("widget_ids", emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }
+        val options = mutableListOf("Add widget", "Choose shortcut dock apps")
+        options.addAll(ids.map { "Remove widget: " + (widgetManager.getAppWidgetInfo(it)?.loadLabel(packageManager) ?: it.toString()) })
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Edit main home")
+            .setItems(options.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> { homePage = 0; pickWidget() }
+                    1 -> pickDockApps()
+                    else -> {
+                        val id = ids[which - 2]
+                        val remaining = prefs.getStringSet("widget_ids", emptySet()).orEmpty().toMutableSet()
+                        remaining.remove(id.toString())
+                        prefs.edit().putStringSet("widget_ids", remaining).apply()
+                        widgetHost.deleteAppWidgetId(id); showHome()
+                    }
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
     private fun pickWidget() {
         widgetPage = homePage
         pendingWidgetId = widgetHost.allocateAppWidgetId()
@@ -1092,12 +1113,13 @@ class MainActivity : ComponentActivity() {
         }
         val ids = prefs.getStringSet("widget_ids", emptySet()).orEmpty().toMutableSet(); ids.add(id.toString())
         prefs.edit().putStringSet("widget_ids", ids).apply()
+        pendingWidgetId = -1
         widgetContainer?.let { addWidgetView(it, id, info) } ?: showHome()
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != Activity.RESULT_OK) {
-            if (requestCode == REQ_PICK_WIDGET && pendingWidgetId >= 0) {
+            if ((requestCode == REQ_PICK_WIDGET || requestCode == REQ_CONFIG_WIDGET) && pendingWidgetId >= 0) {
                 widgetHost.deleteAppWidgetId(pendingWidgetId)
                 pendingWidgetId = -1
             }
