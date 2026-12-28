@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm · v26</title>
+<title>⚚ Neelm · v28</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -292,10 +292,10 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 </style>
 </head>
 <body>
-<div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
+<div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" style="display:none" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
- <div class="headActions"><span class="status" id="status">● ONLINE · v26</span></div>
+ <div class="headActions"><span class="status" id="status">● ONLINE · v28</span></div>
 </header>
 
 
@@ -347,6 +347,7 @@ let yaw=0,pitch=0,drag=null,anim=0;
 const angles=[-68,0,68];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
+ window.neelmView={yaw,pitch};window.dispatchEvent(new CustomEvent("neelm-view",{detail:window.neelmView}));
  const w=viewport.clientWidth,h=viewport.clientHeight;
  const radius=Math.max(w*1.05,h*.65,300);
  track.style.setProperty("--radius",radius+"px");
@@ -770,7 +771,7 @@ async function send() {
  } finally {
   busy = false;
   thinking.textContent = "";
-  status.textContent = "● ONLINE · v26";
+  status.textContent = "● ONLINE · v28";
   document.getElementById("send").disabled = false;
  }
 }
