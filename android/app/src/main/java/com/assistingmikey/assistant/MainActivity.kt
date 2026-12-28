@@ -1218,8 +1218,7 @@ class MainActivity : ComponentActivity() {
     private fun editHomeOrPageWidget(id: Int) {
         val index = homePage
         android.app.AlertDialog.Builder(this).setTitle("Widget")
-            .setItems(arrayOf("Resize", "Remove")) { _, which ->
-                if (which == 0) return@setItems
+            .setItems(arrayOf("Remove widget")) { _, _ ->
                 val key = if (index == 0) "widget_ids" else "page_widgets_" + index
                 val ids = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
                 ids.remove(id.toString()); prefs.edit().putStringSet(key, ids).apply()
@@ -1350,9 +1349,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingVoice: ((String) -> Unit)? = null
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC) {
+            val callback = pendingVoice; pendingVoice = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && callback != null) listenOnce(callback)
+            else toast("Microphone permission is required for voice commands.")
+        }
+    }
     private fun listenOnce(onResult: (String) -> Unit) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("Speech recognition unavailable."); return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingVoice = onResult
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return
         }
         speech?.destroy()
@@ -1469,53 +1478,62 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
     // A projected, rotating light core; the entire surface opens the AI workspace.
+    /** A lightweight projected sphere; front and back points are depth shaded. */
     private inner class HeartCoreView(context: Context) : View(context) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val path = Path()
-        private var angle = 0f
-        private fun sn(v: Float) = kotlin.math.sin(v.toDouble()).toFloat()
-        private fun cs(v: Float) = kotlin.math.cos(v.toDouble()).toFloat()
+        private val points = ArrayList<FloatArray>()
+        private var phase = 0f
+        private var last = 0L
+        init {
+            for (lat in -7..7) {
+                val phi = lat * Math.PI / 16
+                for (lon in 0 until 32) {
+                    val theta = lon * Math.PI / 16
+                    points.add(floatArrayOf((kotlin.math.cos(phi)*kotlin.math.cos(theta)).toFloat(),
+                        kotlin.math.sin(phi).toFloat(), (kotlin.math.cos(phi)*kotlin.math.sin(theta)).toFloat()))
+                }
+            }
+        }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val x = width / 2f; val y = height / 2f
-            val r = minOf(height * .32f, width * .15f)
+            val now = android.os.SystemClock.uptimeMillis()
+            val dt = if (last == 0L) 0f else ((now-last)/1000f).coerceAtMost(.05f)
+            last = now; phase = (phase + dt * .65f) % (Math.PI*2).toFloat()
+            val x = width*.5f; val y = height*.5f
+            val r = minOf(height*.32f, width*.14f)
             if (r <= 0f) return
             p.style = Paint.Style.FILL
-            p.shader = RadialGradient(x, y, r * 1.85f, intArrayOf(0x6654DFFF, 0x224879FF, 0x00000000), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawCircle(x, y, r * 1.85f, p)
-            p.shader = RadialGradient(x - r * .3f, y - r * .4f, r * 1.5f, intArrayOf(0xFFB2F6FF.toInt(), 0xFF277DB8.toInt(), 0xFF111E43.toInt(), 0xFF060C21.toInt()), floatArrayOf(0f, .32f, .72f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawCircle(x, y, r, p); p.shader = null
-            p.style = Paint.Style.STROKE; p.strokeWidth = r * .012f
-            fun curve(color: Int, point: (Float) -> Pair<Float, Float>) {
-                path.reset()
-                for (i in 0..64) {
-                    val t = i * Math.PI.toFloat() * 2f / 64f
-                    val (px, py) = point(t)
-                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                }
-                p.color = color; canvas.drawPath(path, p)
+            p.shader = RadialGradient(x,y,r*1.85f, intArrayOf(0x7746CFFF,0x333F70FF,0x00000000),floatArrayOf(0f,.52f,1f),Shader.TileMode.CLAMP)
+            canvas.drawCircle(x,y,r*1.85f,p)
+            p.shader = RadialGradient(x-r*.35f,y-r*.4f,r*1.6f,intArrayOf(0xFF9AF4FF.toInt(),0xFF23678F.toInt(),0xFF101C3C.toInt(),0xFF050A18.toInt()),floatArrayOf(0f,.32f,.75f,1f),Shader.TileMode.CLAMP)
+            canvas.drawCircle(x,y,r,p); p.shader = null
+            val ca = kotlin.math.cos(phase); val sa = kotlin.math.sin(phase)
+            fun project(v: FloatArray): FloatArray {
+                val xx = v[0]*ca + v[2]*sa
+                val zz = -v[0]*sa + v[2]*ca
+                val yy = v[1]*.96f - zz*.28f
+                return floatArrayOf(x+xx*r,y+yy*r,v[1]*.28f+zz*.96f)
             }
-            canvas.save(); path.reset(); path.addCircle(x, y, r, Path.Direction.CW); canvas.clipPath(path)
-            for (j in 0..7) {
-                val a = angle + j * Math.PI.toFloat() / 8f
-                curve(0x667BEAFF) { t -> Pair(x + r * sn(t) * cs(a), y + r * cs(t)) }
+            for (v in points) {
+                val q = project(v)
+                if (q[2] < 0f) continue
+                p.color = Color.argb((75+170*q[2]).toInt().coerceIn(0,255),130,233,255)
+                canvas.drawCircle(q[0],q[1],r*(.012f+.018f*q[2]),p)
             }
-            for (j in -2..2) {
-                val dy = j * r * .31f
-                val rr = kotlin.math.sqrt((r * r - dy * dy).coerceAtLeast(0f))
-                curve(0x4477DFFF) { t -> Pair(x + rr * cs(t), y + dy + rr * .16f * sn(t)) }
-            }
-            canvas.restore()
+            p.style = Paint.Style.STROKE; p.strokeWidth = r*.018f
+            p.color = 0x9979E9FF.toInt(); canvas.drawCircle(x,y,r,p)
             for (j in 0..1) {
-                canvas.save(); canvas.rotate(if (j == 0) -20f else 24f, x, y)
-                val rx = r * (1.38f + j * .15f); val ry = r * (.29f + j * .08f)
-                p.style = Paint.Style.STROKE; p.color = if (j == 0) 0xAA70E7FF.toInt() else 0x777F8AFF
-                p.strokeWidth = r * .025f; canvas.drawOval(x - rx, y - ry, x + rx, y + ry, p)
-                p.style = Paint.Style.FILL; p.color = 0xFFC0F7FF.toInt()
-                val t = angle * 1.7f + j * 2f
-                canvas.drawCircle(x + rx * cs(t), y + ry * sn(t), r * .055f, p); canvas.restore()
+                canvas.save(); canvas.rotate(if (j==0) -22f else 24f,x,y)
+                val rx=r*(1.32f+j*.18f); val ry=r*(.27f+j*.08f)
+                p.color=if(j==0) 0xAA80EAFF.toInt() else 0x777B91FF
+                canvas.drawOval(x-rx,y-ry,x+rx,y+ry,p)
+                val t=phase*1.7f+j*2f
+                p.style=Paint.Style.FILL; p.color=0xFFC0F7FF.toInt()
+                canvas.drawCircle(x+rx*kotlin.math.cos(t),y+ry*kotlin.math.sin(t),r*.05f,p)
+                p.style=Paint.Style.STROKE; canvas.restore()
             }
-            angle = (angle + .018f) % (Math.PI.toFloat() * 2f); postInvalidateDelayed(32)
+            postInvalidateOnAnimation()
         }
     }
 
