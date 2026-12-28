@@ -121,21 +121,34 @@ object Shade {
                 try { a.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,Uri.parse("package:"+a.packageName))) } catch(_:Exception) {}
             }
         },dp(80))
-        val service=ShadeService.live
-        if(service==null) add(card(text("Allow notification access")).apply { setOnClickListener { open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) } })
-        else {
-            val items=try { service.activeNotifications.toList() } catch(_:Exception) { emptyList() }
-            add(text(if(items.isEmpty()) "No notifications" else "Notifications",16f))
-            items.sortedByDescending { it.postTime }.forEach { n ->
-                val extras=n.notification.extras
-                val title=extras.getCharSequence("android.title") ?: return@forEach
-                val body=extras.getCharSequence("android.text") ?: ""
-                add(card(text("$title\n$body")).apply { setOnClickListener { try { n.notification.contentIntent?.send(); dismiss() } catch(_:Exception) {} } })
+        val prefs=a.getSharedPreferences("shade_options", Context.MODE_PRIVATE)
+        val showNotifications=prefs.getBoolean("show_notifications",false)
+        add(card(text(if(showNotifications) "Hide notification cards" else "Show notification cards")).apply {
+            setOnClickListener {
+                prefs.edit().putBoolean("show_notifications",!showNotifications).apply()
+                dismiss()
+                show(a)
             }
-            if(items.isNotEmpty()) add(card(text("Clear all")).apply {
-                setTextColor(SHADE_CYAN); gravity=android.view.Gravity.CENTER
-                setOnClickListener { service.cancelAllNotifications(); dismiss() }
+        })
+        if(showNotifications) {
+            val service=ShadeService.live
+            if(service==null) add(card(text("Enable notification access in Settings")).apply {
+                setOnClickListener { open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) }
             })
+            else {
+                val items=try { service.activeNotifications.toList() } catch(_:Exception) { emptyList() }
+                add(text(if(items.isEmpty()) "No notifications" else "Notifications",16f))
+                items.sortedByDescending { it.postTime }.forEach { n ->
+                    val extras=n.notification.extras
+                    val title=extras.getCharSequence("android.title") ?: return@forEach
+                    val body=extras.getCharSequence("android.text") ?: ""
+                    add(card(text("$title\n$body")).apply { setOnClickListener { try { n.notification.contentIntent?.send(); dismiss() } catch(_:Exception) {} } })
+                }
+                if(items.isNotEmpty()) add(card(text("Clear all")).apply {
+                    setTextColor(SHADE_CYAN); gravity=android.view.Gravity.CENTER
+                    setOnClickListener { service.cancelAllNotifications(); dismiss() }
+                })
+            }
         }
         add(text("Close").apply { setTextColor(SHADE_CYAN); gravity=android.view.Gravity.CENTER; setPadding(0,dp(12),0,dp(12)); setOnClickListener { dismiss() } })
         dialog=Dialog(a,android.R.style.Theme_DeviceDefault_NoActionBar).apply {
