@@ -36,7 +36,7 @@ import android.security.keystore.KeyProperties
 
 /** Independent native launcher and assistant. No JARVIS UI or runtime is embedded. */
 class MainActivity : ComponentActivity() {
-    private lateinit var root: LinearLayout
+    private lateinit var root: FrameLayout
     private lateinit var page: LinearLayout
     private lateinit var widgetHost: AppWidgetHost
     private lateinit var widgetManager: AppWidgetManager
@@ -80,14 +80,25 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun buildShell() {
-        root = LinearLayout(this).apply {
+        root = FrameLayout(this)
+        val wallpaper = prefs.getString("wallpaper_uri", null)
+        if (!wallpaper.isNullOrBlank()) {
+            try {
+                root.addView(ImageView(this).apply {
+                    setImageURI(Uri.parse(wallpaper))
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                }, FrameLayout.LayoutParams(-1, -1))
+            } catch (_: Exception) {}
+        }
+        root.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(225, 5, 9, 18), Color.argb(210, 10, 19, 36), Color.argb(230, 4, 8, 16)))
+        }, FrameLayout.LayoutParams(-1, -1))
+        page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(10))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(5, 9, 18), Color.rgb(10, 19, 36), Color.rgb(4, 8, 16)))
         }
-        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
 
@@ -132,6 +143,36 @@ class MainActivity : ComponentActivity() {
         restoreWidgets(widgets)
         widgetCard.addView(widgets)
         body.addView(widgetCard)
+
+        val dockCard = card()
+        dockCard.addView(label("FAVOURITES", 12, CYAN))
+        val dock = GridLayout(this).apply { columnCount = 5 }
+        val favourites = listOf(
+            "com.android.chrome", "com.google.android.youtube", "com.whatsapp",
+            "com.instagram.android", "com.android.settings"
+        )
+        favourites.forEach { packageName ->
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+            if (launch != null) {
+                val appInfo = packageManager.getApplicationInfo(packageName, 0)
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(3), dp(9), dp(3), dp(5))
+                    setOnClickListener { startActivity(launch) }
+                }
+                cell.addView(ImageView(this).apply {
+                    setImageDrawable(packageManager.getApplicationIcon(appInfo))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(34), dp(34)))
+                cell.addView(label(packageManager.getApplicationLabel(appInfo).toString(), 9, Color.WHITE))
+                dock.addView(cell, GridLayout.LayoutParams().apply {
+                    width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                })
+            }
+        }
+        dockCard.addView(dock)
+        body.addView(dockCard)
 
         val quick = card()
         quick.addView(label("QUICK ACCESS", 12, CYAN))
@@ -387,7 +428,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun pickWidget() {
-        startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_HOST_ID, APP_WIDGET_HOST_ID), REQ_PICK_WIDGET)
+        pendingWidgetId = widgetHost.allocateAppWidgetId()
+        startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_HOST_ID, APP_WIDGET_HOST_ID), REQ_PICK_WIDGET)
     }
     private fun restoreWidgets(container: LinearLayout) {
         prefs.getStringSet("widget_ids", emptySet()).orEmpty().forEach { raw ->
@@ -406,10 +450,17 @@ class MainActivity : ComponentActivity() {
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != Activity.RESULT_OK || data == null) return
+        if (resultCode != Activity.RESULT_OK) {
+            if (requestCode == REQ_PICK_WIDGET && pendingWidgetId >= 0) {
+                widgetHost.deleteAppWidgetId(pendingWidgetId)
+                pendingWidgetId = -1
+            }
+            return
+        }
         when (requestCode) {
             REQ_PICK_WIDGET -> {
-                val id = data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1); if (id < 0) return
+                val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId) ?: pendingWidgetId
+                if (id < 0) return
                 pendingWidgetId = id
                 val info = widgetManager.getAppWidgetInfo(id) ?: return
                 if (info.configure != null) startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
@@ -417,14 +468,16 @@ class MainActivity : ComponentActivity() {
                 else attachWidget(id, info)
             }
             REQ_CONFIG_WIDGET -> {
-                val id = data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+                val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId) ?: pendingWidgetId
                 widgetManager.getAppWidgetInfo(id)?.let { attachWidget(id, it) }
             }
             REQ_WALLPAPER -> {
-                val uri = data.data ?: return
+                val uri = data?.data ?: return
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
                 prefs.edit().putString("wallpaper_uri", uri.toString()).apply()
-                Toast.makeText(this, "Wallpaper permission saved.", Toast.LENGTH_SHORT).show()
+                buildShell()
+                showHome()
+                Toast.makeText(this, "Wallpaper applied to the launcher.", Toast.LENGTH_SHORT).show()
             }
         }
     }
