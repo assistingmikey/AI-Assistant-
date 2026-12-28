@@ -116,80 +116,63 @@ class MainActivity : ComponentActivity() {
 
     private fun showHome() {
         activeTab = "home"; page.removeAllViews()
-        page.addView(header("Good " + greeting() + ", " + displayName()))
+        page.addView(header("Home", ""))
         val scroll = ScrollView(this)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         body.addView(TextView(this).apply {
             text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-            textSize = 48f; typeface = Typeface.create("sans-serif-light", 0); setTextColor(Color.WHITE)
+            textSize = 48f; setTextColor(Color.WHITE)
         })
-        body.addView(label(java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date()).uppercase(), 11, MUTED))
-        val assistant = card()
-        assistant.addView(LivingLightformView(this), LinearLayout.LayoutParams(-1, dp(142)))
-        assistant.addView(label("THE LIVING INTERFACE", 10, CYAN))
-        assistant.addView(TextView(this).apply {
-            text = "Tap to talk. Ask anything."; textSize = 18f; setTextColor(Color.WHITE); setPadding(0, dp(5), 0, dp(12))
-        })
-        assistant.addView(actionButton("OPEN ASSISTANT  ↗") { showAssistant() })
-        body.addView(assistant)
-
-        val widgetCard = card()
-        val widgetTitle = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        widgetTitle.addView(label("YOUR WIDGETS", 12, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
-        widgetTitle.addView(textButton("+ ADD", 12) { pickWidget() })
-        widgetCard.addView(widgetTitle)
-        val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; minimumHeight = dp(48) }
+        body.addView(label(java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED))
+        val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         widgetContainer = widgets
         restoreWidgets(widgets)
-        widgetCard.addView(widgets)
-        body.addView(widgetCard)
-
-        val dockCard = card()
-        dockCard.addView(label("FAVOURITES", 12, CYAN))
-        val dock = GridLayout(this).apply { columnCount = 5 }
-        val favourites = listOf(
-            "com.android.chrome", "com.google.android.youtube", "com.whatsapp",
-            "com.instagram.android", "com.android.settings"
-        )
-        favourites.forEach { packageName ->
-            val launch = packageManager.getLaunchIntentForPackage(packageName)
-            if (launch != null) {
-                val appInfo = packageManager.getApplicationInfo(packageName, 0)
-                val cell = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(3), dp(9), dp(3), dp(5))
-                    setOnClickListener { startActivity(launch) }
-                }
-                cell.addView(ImageView(this).apply {
-                    setImageDrawable(packageManager.getApplicationIcon(appInfo))
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }, LinearLayout.LayoutParams(dp(34), dp(34)))
-                cell.addView(label(packageManager.getApplicationLabel(appInfo).toString(), 9, Color.WHITE))
-                dock.addView(cell, GridLayout.LayoutParams().apply {
-                    width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                })
-            }
-        }
-        dockCard.addView(dock)
-        body.addView(dockCard)
-
-        val quick = card()
-        quick.addView(label("QUICK ACCESS", 12, CYAN))
+        body.addView(widgets)
         val grid = GridLayout(this).apply { columnCount = 4 }
-        listOf("Assistant" to "✦", "Apps" to "▦", "Customize" to "◈", "Settings" to "⚙").forEach { item ->
+        listOf("Apps" to "▦", "Customize" to "◈", "Settings" to "⚙", "Widgets" to "+").forEach { item ->
             grid.addView(TextView(this).apply {
-                text = item.second + "\n" + item.first; gravity = Gravity.CENTER; textSize = 12f
-                setTextColor(Color.WHITE); setPadding(dp(4), dp(12), dp(4), dp(12))
-                setOnClickListener { when (item.first) {
-                    "Assistant" -> showAssistant(); "Apps" -> showApps(); "Customize" -> showCustomize(); else -> showSettings()
+                text = item.second + "\n" + item.first; gravity = Gravity.CENTER; textSize = 15f
+                setTextColor(Color.WHITE); setPadding(dp(4), dp(16), dp(4), dp(16))
+                setOnClickListener { when(item.first) {
+                    "Apps" -> showApps(); "Customize" -> showCustomize()
+                    "Widgets" -> pickWidget(); else -> showSettings()
                 } }
             }, GridLayout.LayoutParams().apply { width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
         }
-        quick.addView(grid); body.addView(quick)
+        body.addView(grid)
         scroll.addView(body)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val heart = FrameLayout(this).apply {
+            contentDescription = "Open AI workspace"
+            setOnClickListener { showWebWorkspace() }
+        }
+        heart.addView(LivingLightformView(this), FrameLayout.LayoutParams(-1, -1))
+        heart.addView(TextView(this).apply {
+            text = "⚚"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        }, FrameLayout.LayoutParams(-1, -1))
+        page.addView(heart, LinearLayout.LayoutParams(-1, dp(94)))
         page.addView(navBar())
+    }
+
+    private fun showWebWorkspace() {
+        activeTab = "assistant"; page.removeAllViews()
+        page.addView(header("AI workspace", "WEB WORKSPACE"))
+        val web = android.webkit.WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.webViewClient = object : android.webkit.WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.scheme == "https" && u.host == "assistingmikey.github.io") return false
+                if (u.scheme == "https" || u.scheme == "http") {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
+                }
+                return true
+            }
+        }
+        page.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(navBar())
+        web.loadUrl("https://assistingmikey.github.io/AI-Assistant-/")
     }
 
     private fun showAssistant() {
