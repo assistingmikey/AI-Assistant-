@@ -109,6 +109,8 @@ class MainActivity : ComponentActivity() {
                 insets
             }
         }
+        space = Space3D(this)
+        root.addView(space, FrameLayout.LayoutParams(-1, -1))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
@@ -178,6 +180,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (activeTab == "home" && !onOrbit) space?.swipe(ev)
         if (activeTab == "home") {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY; onOrbit = false }
@@ -197,6 +200,7 @@ class MainActivity : ComponentActivity() {
 
     private var onOrbit = false
     private var swipeX = 0f
+    private var space: Space3D? = null
     private var swipeY = 0f
 
     private inner class OrbitView(context: Context) : View(context) {
