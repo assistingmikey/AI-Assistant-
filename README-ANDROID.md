@@ -1,14 +1,31 @@
-# AI Assistant Android wrapper
+# ⚚ Neelm for Android
 
-The Android project lives in `android/`. It wraps the existing GitHub Pages assistant in an Android WebView and adds a small native bridge for launching YouTube, Instagram, WhatsApp and WhatsApp Business. It also requests Android location permission when the web app asks for geolocation.
+The Android project lives in `android/`. It wraps the Neelm web experience in an Android WebView and provides a native bridge for Android-only capabilities.
+
+## Current Android capabilities
+
+- Opens supported apps such as YouTube, Instagram, WhatsApp and WhatsApp Business.
+- Requests microphone, location and notification runtime permissions from Android.
+- Provides a foreground wake-word listening service after the user enables it and grants microphone access.
+- Speaks replies using Android text-to-speech.
+- Reads media-session state through Android's notification-listener permission for BitChord integration.
+- Provides an optional Accessibility service for limited, visible Instagram UI interactions. Label matching is exact and guarded; Neelm does not press Send, Share, Post, Delete, Call or Follow controls.
+- Shows special-access settings separately for Accessibility and notification-listener access.
 
 ## Build
 
-GitHub Actions builds a debug APK on pushes to `main` and can also be started manually from the Actions tab. Download the `ai-assistant-debug-apk` artifact from a successful run.
+GitHub Actions builds a debug APK on pushes to `main` and on pull requests that change Android sources or the APK workflow. Download the `ai-assistant-debug-apk` artifact from a successful run.
 
-## Important limitations
+## Not yet complete
 
-- This starter project has not yet been built and tested on a physical device.
-- It launches supported apps; it does not yet automate actions inside them or open a particular person's chat.
-- Location access depends on Android permission and device location being enabled.
-- Keep API keys out of public source code.
+- The current Android shell loads the hosted Neelm web app; the larger Rust/Tauri assistant archive is not integrated into this repository.
+- Instagram does not yet have a verified end-to-end workflow for finding a named chat and preparing a message. No automatic message sending is supported.
+- Full phone automation, calls, PC pairing and TV control are not complete in this Android wrapper.
+- Automated APK build success does not prove that permissions, wake-word reliability, background behaviour or accessibility controls work on every physical device. Real-device acceptance testing is still required.
+
+## Privacy and safety
+
+- Runtime permissions are requested through Android's own permission dialogs.
+- Accessibility and notification-listener access require separate, explicit user action in Android Settings.
+- Background listening is opt-in and uses a persistent Android foreground-service notification with a Stop action.
+- Never commit API keys, passwords or signing credentials to the public repository.
