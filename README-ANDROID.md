@@ -8,6 +8,7 @@ The Android project lives in `android/`. It wraps the hosted assistant web exper
 - Requests microphone, location and notification runtime permissions from Android.
 - Provides a foreground wake-word listening service after the user enables it and grants microphone access.
 - Speaks replies using Android text-to-speech.
+- The hosted web interface can attach images, PDFs and small text files to a user-submitted model turn; attachment bytes are not stored in chat history.
 - Reads media-session state through Android's notification-listener permission for BitChord integration.
 - Provides an optional Accessibility service for limited, visible Instagram UI interactions. Label matching is exact and guarded; the service does not press Send, Share, Post, Delete, Call or Follow controls.
 - Shows special-access settings separately for Accessibility and notification-listener access.
