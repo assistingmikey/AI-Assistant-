@@ -399,7 +399,20 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
   </select>
   <p class="settingNote">Groq keys are kept for this browser session only. Never enter a key on a shared device.</p>
  </div>
- <section class="profileSettings">
+ <details class="profileSettings" id="remoteDevices"><summary>Remote PC &amp; TV</summary>
+<p>PC: No PC paired. A Windows companion is required.</p>
+<p>Android TV: No TV connected.</p>
+<label>TV IP address <input id="tvAddress" placeholder="TV IP address"></label>
+<button type="button" id="saveTvAddress">Save address</button>
+<p id="tvStatus" role="status">Pairing and voice control are not available yet.</p>
+<p>Google Cast: No device connected. Discovery and playback controls are not available yet.</p>
+</details>
+<details class="profileSettings"><summary>Assistant greeting</summary>
+<label>Assistant name <input id="greetingName" maxlength="48" placeholder="Neelm"></label>
+<label><input type="checkbox" id="greetingEnabled" checked> Speak greeting</label>
+<button type="button" id="saveGreeting">Save greeting</button>
+</details>
+<section class="profileSettings">
   <h4>How should I address you?</h4>
   <input id="preferredName" type="text" maxlength="48" placeholder="Your preferred name">
   <select id="addressMode" class="settingSelect">
@@ -1238,5 +1251,25 @@ render();
 }
 </style>
 
+<script>
+(function(){
+ const el=id=>document.getElementById(id);
+ const read=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
+ const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+ el('tvAddress').value=read('remote_tv_address','');
+ el('saveTvAddress').onclick=()=>{save('remote_tv_address',el('tvAddress').value.trim());el('tvStatus').textContent='Address saved. Pairing is not implemented yet.'};
+ el('greetingName').value=read('greeting_assistant_name','Neelm');
+ el('greetingEnabled').checked=read('greeting_voice','true')==='true';
+ el('saveGreeting').onclick=()=>{save('greeting_assistant_name',el('greetingName').value.trim()||'Neelm');save('greeting_voice',String(el('greetingEnabled').checked));};
+ const h=new Date().getHours(), period=h>=5&&h<12?'morning':h>=12&&h<17?'afternoon':'evening';
+ let p={};try{p=JSON.parse(localStorage.getItem('assistant_personalization')||'{}')}catch(e){}
+ const name=p.name||p.preferredName||'';
+ const mode=p.mode||p.addressMode||'sir';
+ const address=mode==='name'&&name?name:mode==='both'&&name?'sir '+name:'sir';
+ const greeting='Good '+period+', '+address+'. '+read('greeting_assistant_name','Neelm')+', in service.';
+ const line=document.createElement('div');line.textContent=greeting;line.style.cssText='text-align:center;color:#c5d7ef;font-size:13px;margin:8px auto;';el('remoteDevices').parentNode.insertBefore(line,el('remoteDevices'));
+ if(read('greeting_voice','true')==='true' && !window.AndroidAssistant && typeof speak==='function') speak(greeting);
+})();
+</script>
 </body>
 </html>
