@@ -1618,7 +1618,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
-    override fun onStop() { VolumeBar.dismiss(); try { widgetHost.stopListening() } catch (_: Exception) {}; super.onStop() }
+    override fun onStop() { Shade.dismiss(); VolumeBar.dismiss(); try { widgetHost.stopListening() } catch (_: Exception) {}; super.onStop() }
     override fun onDestroy() {
         try { unregisterReceiver(voiceEvents) } catch (_: Exception) {}
         speech?.destroy(); tts?.stop(); tts?.shutdown(); super.onDestroy()
