@@ -1,396 +1,578 @@
 package com.assistingmikey.assistant
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.ComponentName
-import android.provider.Settings
-import android.media.session.MediaSessionManager
-import android.media.session.MediaController
-import android.media.MediaMetadata
-import android.media.session.PlaybackState
-import android.content.IntentFilter
-import android.content.Intent
+import android.app.Activity
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.content.*
 import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.net.Uri
-import android.os.Bundle
-import android.webkit.GeolocationPermissions
-import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Toast
+import android.os.*
+import android.provider.Settings
+import android.speech.*
 import android.speech.tts.TextToSpeech
-import java.util.Locale
+import android.util.Base64
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.widget.*
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import java.util.Locale
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 
+/** Independent native launcher and assistant. No JARVIS UI or runtime is embedded. */
 class MainActivity : ComponentActivity() {
-    private lateinit var webView: WebView
+    private lateinit var root: LinearLayout
+    private lateinit var page: LinearLayout
+    private lateinit var widgetHost: AppWidgetHost
+    private lateinit var widgetManager: AppWidgetManager
+    private var widgetContainer: LinearLayout? = null
+    private var pendingWidgetId = -1
+    private var speech: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val history = mutableListOf<Pair<String, String>>()
+    private var activeTab = "home"
+    private var assistantStatus = "READY"
+    private val prefs by lazy { getSharedPreferences("assistant_settings", MODE_PRIVATE) }
+    private val audio by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
+
     private val voiceEvents = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (!::webView.isInitialized) return
-            when (intent.action) {
-                "com.assistingmikey.assistant.WAKE" -> {
-                    textToSpeech?.stop()
-                    webView.evaluateJavascript("if(typeof stopSpeech==='function') stopSpeech();", null)
-                }
-                "com.assistingmikey.assistant.COMMAND" -> {
-                    val command = intent.getStringExtra("text") ?: return
-                    val quoted = org.json.JSONObject.quote(command)
-                    webView.evaluateJavascript("if(typeof send==='function'){document.getElementById('msg').value=" + quoted + ";send();}", null)
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                ACTION_WAKE -> { assistantStatus = "LISTENING"; showAssistant() }
+                ACTION_COMMAND -> {
+                    val command = intent.getStringExtra("text").orEmpty()
+                    if (command.isNotBlank()) { showAssistant(); sendPrompt(command) }
                 }
             }
         }
     }
-    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startWakeService()
-        else Toast.makeText(this, "Microphone permission was not granted", Toast.LENGTH_SHORT).show()
-        refreshPermissionPanel()
-    }
-    private val micAccessOnly = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        refreshPermissionPanel()
-    }
-    private val generalPermissions = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { refreshPermissionPanel() }
 
-    private fun refreshPermissionPanel() {
-        if (::webView.isInitialized) webView.post {
-            webView.evaluateJavascript("if(typeof refreshNeelmAccess==='function')refreshNeelmAccess();", null)
-        }
-    }
-    private fun startWakeService() {
-        val intent = Intent(this, WakeService::class.java)
-        try {
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
-        } catch (_: Exception) {
-            Toast.makeText(this, "Could not start listening", Toast.LENGTH_SHORT).show()
-        }
-    }
-    private var textToSpeech: TextToSpeech? = null
-    private var ttsReady = false
-    private var pendingGeoOrigin: String? = null
-    private var pendingGeoCallback: GeolocationPermissions.Callback? = null
-
-    private val locationPermission = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
-        pendingGeoCallback = null
-        pendingGeoOrigin = null
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val filter = IntentFilter().apply {
-            addAction("com.assistingmikey.assistant.WAKE")
-            addAction("com.assistingmikey.assistant.COMMAND")
+        window.statusBarColor = Color.rgb(5, 9, 18)
+        window.navigationBarColor = Color.rgb(5, 9, 18)
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) tts?.language = Locale("en", "IN")
         }
+        widgetManager = AppWidgetManager.getInstance(this)
+        widgetHost = AppWidgetHost(this, APP_WIDGET_HOST_ID)
+        val filter = IntentFilter().apply { addAction(ACTION_WAKE); addAction(ACTION_COMMAND) }
         ContextCompat.registerReceiver(this, voiceEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        textToSpeech = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                val result = textToSpeech?.setLanguage(Locale("en", "IN"))
-                ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
-                    result != TextToSpeech.LANG_NOT_SUPPORTED
-            }
+        buildShell()
+        showHome()
+    }
+
+    private fun buildShell() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(10))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(5, 9, 18), Color.rgb(10, 19, 36), Color.rgb(4, 8, 16)))
         }
-        webView = WebView(this)
-        setContentView(webView)
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+    }
 
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.setGeolocationEnabled(true)
-        webView.addJavascriptInterface(AndroidBridge(), "AndroidAssistant")
+    private fun header(title: String, subtitle: String = "YOUR SPACE • YOUR ASSISTANT"): View {
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12)) }
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(TextView(this).apply {
+            text = title; textSize = 24f; typeface = Typeface.create("sans-serif-medium", 0); setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(textButton("⚙", 22) { showSettings() })
+        wrap.addView(row)
+        wrap.addView(label(subtitle, 10, MUTED))
+        return wrap
+    }
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onGeolocationPermissionsShowPrompt(
-                origin: String,
-                callback: GeolocationPermissions.Callback
-            ) {
-                if (origin != "https://assistingmikey.github.io") {
-                    callback.invoke(origin, false, false)
-                    return
-                }
-                val fine = ContextCompat.checkSelfPermission(
-                    this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
-                val coarse = ContextCompat.checkSelfPermission(
-                    this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
-                if (fine || coarse) {
-                    callback.invoke(origin, true, false)
-                } else {
-                    pendingGeoOrigin = origin
-                    pendingGeoCallback = callback
-                    locationPermission.launch(arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    ))
-                }
-            }
+    private fun showHome() {
+        activeTab = "home"; page.removeAllViews()
+        page.addView(header("Good " + greeting() + ", " + displayName()))
+        val scroll = ScrollView(this)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body.addView(TextView(this).apply {
+            text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+            textSize = 48f; typeface = Typeface.create("sans-serif-light", 0); setTextColor(Color.WHITE)
+        })
+        body.addView(label(java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date()).uppercase(), 11, MUTED))
+        val assistant = card()
+        assistant.addView(LivingLightformView(this), LinearLayout.LayoutParams(-1, dp(142)))
+        assistant.addView(label("THE LIVING INTERFACE", 10, CYAN))
+        assistant.addView(TextView(this).apply {
+            text = "Tap to talk. Ask anything."; textSize = 18f; setTextColor(Color.WHITE); setPadding(0, dp(5), 0, dp(12))
+        })
+        assistant.addView(actionButton("OPEN ASSISTANT  ↗") { showAssistant() })
+        body.addView(assistant)
+
+        val widgetCard = card()
+        val widgetTitle = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        widgetTitle.addView(label("YOUR WIDGETS", 12, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
+        widgetTitle.addView(textButton("+ ADD", 12) { pickWidget() })
+        widgetCard.addView(widgetTitle)
+        val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; minimumHeight = dp(48) }
+        widgetContainer = widgets
+        restoreWidgets(widgets)
+        widgetCard.addView(widgets)
+        body.addView(widgetCard)
+
+        val quick = card()
+        quick.addView(label("QUICK ACCESS", 12, CYAN))
+        val grid = GridLayout(this).apply { columnCount = 4 }
+        listOf("Assistant" to "✦", "Apps" to "▦", "Customize" to "◈", "Settings" to "⚙").forEach { item ->
+            grid.addView(TextView(this).apply {
+                text = item.second + "\n" + item.first; gravity = Gravity.CENTER; textSize = 12f
+                setTextColor(Color.WHITE); setPadding(dp(4), dp(12), dp(4), dp(12))
+                setOnClickListener { when (item.first) {
+                    "Assistant" -> showAssistant(); "Apps" -> showApps(); "Customize" -> showCustomize(); else -> showSettings()
+                } }
+            }, GridLayout.LayoutParams().apply { width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
         }
+        quick.addView(grid); body.addView(quick)
+        scroll.addView(body)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(navBar())
+    }
 
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                if (url.startsWith("https://assistingmikey.github.io/")) return false
-                if (url.startsWith("intent:") || url.startsWith("https://") || url.startsWith("http://")) {
-                    launchExternalUrl(url)
-                    return true
-                }
-                return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                super.onPageFinished(view, url)
-                view.evaluateJavascript("""
-                    (function() {
-                      if (window.__nativeOpenPatched) return;
-                      window.__nativeOpenPatched = true;
-                      const originalOpen = window.open;
-                      window.open = function(url) {
-                        if (window.AndroidAssistant && url) {
-                          window.AndroidAssistant.openAppFromUrl(String(url));
-                          return null;
-                        }
-                        return originalOpen.apply(window, arguments);
-                      };
-                    })();
-                """.trimIndent(), null)
-            }
+    private fun showAssistant() {
+        activeTab = "assistant"; page.removeAllViews()
+        page.addView(header("Assistant", "PRIVATE BY DESIGN • YOU CONTROL ACCESS"))
+        page.addView(LivingLightformView(this), LinearLayout.LayoutParams(-1, dp(95)))
+        page.addView(label(assistantStatus, 10, CYAN))
+        val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (history.isEmpty()) addMessage(messages, "assistant", "Hello. I'm ready when you are.")
+        history.forEach { addMessage(messages, it.first, it.second) }
+        val scroll = ScrollView(this).apply { addView(messages); isFillViewport = true }
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val input = EditText(this).apply {
+            hint = "Message your assistant…"; setHintTextColor(MUTED); setTextColor(Color.WHITE); textSize = 15f
+            maxLines = 3; background = rounded(Color.rgb(20, 31, 49), 18)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
         }
-
-        if (savedInstanceState == null) {
-            webView.loadUrl("https://assistingmikey.github.io/AI-Assistant-/?v=3")
-        } else {
-            webView.restoreState(savedInstanceState)
+        row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(textButton("🎙") { listenOnce { input.setText(it); input.setSelection(input.length()) } })
+        row.addView(textButton("➤") {
+            val text = input.text.toString().trim()
+            if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }
+        })
+        page.addView(row); page.addView(navBar())
+        input.setOnEditorActionListener { _, _, _ ->
+            val text = input.text.toString().trim()
+            if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }; true
         }
     }
 
-    private inner class AndroidBridge {
-        @JavascriptInterface
-        fun getPermissionStatus(): String {
-            val mic = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            val notifications = android.os.Build.VERSION.SDK_INT < 33 ||
-                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            return org.json.JSONObject()
-                .put("microphone", mic)
-                .put("location", fine || coarse)
-                .put("notifications", notifications)
-                .put("media", hasMusicNotificationAccess())
-                .put("accessibility", NeelmAccessibilityService.isEnabled(this@MainActivity))
-                .toString()
-        }
+    private fun addMessage(parent: LinearLayout, who: String, message: String) {
+        parent.addView(TextView(this).apply {
+            text = (if (who == "user") "YOU" else displayName().uppercase()) + "\n" + message
+            textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(if (who == "user") Color.rgb(22, 54, 75) else Color.rgb(19, 29, 46), 16)
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+    }
 
-        @JavascriptInterface
-        fun requestPermission(kind: String) {
+    private fun sendPrompt(prompt: String) {
+        history.add("user" to prompt); assistantStatus = "THINKING"
+        if (activeTab == "assistant") showAssistant()
+        val key = decrypt(prefs.getString("api_key", null))
+        val provider = prefs.getString("provider", "Groq") ?: "Groq"
+        if (key.isNullOrBlank()) {
+            history.add("assistant" to "Connect your API key in Settings → AI connection, then ask me again.")
+            assistantStatus = "READY"; if (activeTab == "assistant") showAssistant(); return
+        }
+        Thread {
+            val answer = try {
+                if (provider == "Gemini") askGemini(key) else askGroq(key)
+            } catch (e: Exception) {
+                "I couldn't reach the AI service: " + (e.message ?: "connection error") + ". Check your connection and API settings."
+            }
             runOnUiThread {
-                when (kind) {
-                    "microphone" -> {
-                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                            startWakeService()
-                        } else micAccessOnly.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                    "location" -> {
-                        val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        if (!fine && !coarse) generalPermissions.launch(arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        ))
-                    }
-                    "notifications" -> {
-                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                            generalPermissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                        } else Toast.makeText(this@MainActivity, "Notifications are already allowed", Toast.LENGTH_SHORT).show()
-                    }
-                    "media" -> {
-                        if (hasMusicNotificationAccess()) openBitChord()
-                        else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                    "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                history.add("assistant" to answer); assistantStatus = "SPEAKING"
+                if (activeTab == "assistant") showAssistant()
+                if (prefs.getBoolean("voice_replies", true) && ttsReady) tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
+                assistantStatus = "READY"
+            }
+        }.start()
+    }
+
+    private fun askGroq(key: String): String {
+        val messages = JSONArray()
+        messages.put(JSONObject().put("role", "system").put("content",
+            "You are a helpful personal Android assistant. Be clear, honest and concise. The user's preferred name is " + displayName() + ". Never claim an action was performed unless confirmed."))
+        history.takeLast(16).forEach { (who, text) ->
+            messages.put(JSONObject().put("role", if (who == "user") "user" else "assistant").put("content", text))
+        }
+        val body = JSONObject().put("model", prefs.getString("model", "llama-3.3-70b-versatile"))
+            .put("messages", messages).put("temperature", 0.7)
+        val response = postJson("https://api.groq.com/openai/v1/chat/completions", key, body)
+        return response.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+    }
+
+    private fun askGemini(key: String): String {
+        val contents = JSONArray()
+        history.takeLast(16).forEach { (who, text) ->
+            contents.put(JSONObject().put("role", if (who == "user") "user" else "model")
+                .put("parts", JSONArray().put(JSONObject().put("text", text))))
+        }
+        val body = JSONObject().put("contents", contents).put("systemInstruction",
+            JSONObject().put("parts", JSONArray().put(JSONObject().put("text",
+                "You are a helpful personal Android assistant. The user's preferred name is " + displayName() + ". Be clear and honest."))))
+        val model = prefs.getString("gemini_model", "gemini-2.0-flash") ?: "gemini-2.0-flash"
+        val response = postJson("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + key, null, body)
+        return response.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+            .getJSONArray("parts").getJSONObject(0).getString("text")
+    }
+
+    private fun postJson(endpoint: String, key: String?, body: JSONObject): JSONObject {
+        val connection = URL(endpoint).openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"; connection.connectTimeout = 20000; connection.readTimeout = 30000
+        connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json")
+        if (key != null) connection.setRequestProperty("Authorization", "Bearer " + key)
+        connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val response = stream.bufferedReader().use { it.readText() }; connection.disconnect()
+        if (code !in 200..299) throw IllegalStateException("AI service HTTP " + code + ": " + response.take(180))
+        return JSONObject(response)
+    }
+
+    private fun showApps(filter: String = "") {
+        activeTab = "apps"; page.removeAllViews()
+        page.addView(header("All apps", "SEARCH AND OPEN INSTALLED APPS"))
+        val search = EditText(this).apply {
+            hint = "Search apps"; setHintTextColor(MUTED); setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(20, 31, 49), 16); setPadding(dp(14), dp(10), dp(14), dp(10)); setText(filter)
+        }
+        page.addView(search)
+        val scroll = ScrollView(this); val grid = GridLayout(this).apply { columnCount = 4 }; scroll.addView(grid)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun populate(query: String) {
+            grid.removeAllViews()
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val apps = packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                .filter { it.activityInfo.packageName != packageName }.distinctBy { it.activityInfo.packageName }
+                .filter { it.loadLabel(packageManager).toString().contains(query, true) }
+                .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+            apps.forEach { info ->
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(3), dp(11), dp(3), dp(11))
+                    setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
                 }
+                item.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER },
+                    LinearLayout.LayoutParams(dp(42), dp(42)))
+                item.addView(TextView(this).apply {
+                    text = info.loadLabel(packageManager).toString(); textSize = 11f; gravity = Gravity.CENTER; maxLines = 2; setTextColor(Color.WHITE)
+                })
+                grid.addView(item, GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
             }
         }
+        populate(filter)
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { populate(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        page.addView(navBar())
+    }
 
-        @JavascriptInterface
-        fun enableBackgroundListening() {
-            runOnUiThread {
-                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startWakeService()
-                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+    private fun showSettings() {
+        activeTab = "settings"; page.removeAllViews()
+        page.addView(header("Settings", "IDENTITY • AI • VOICE • PERMISSIONS"))
+        val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(sectionTitle("YOUR IDENTITY"))
+        val name = field("What should I call you?", prefs.getString("name", "Mikey") ?: "")
+        content.addView(name)
+        val address = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Use my name", "Call me Sir", "Sir + my name"))
+            setSelection(prefs.getInt("address_mode", 0).coerceIn(0, 2))
+        }; content.addView(address)
+        content.addView(sectionTitle("AI CONNECTION"))
+        val provider = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Groq", "Gemini"))
+            setSelection(if (prefs.getString("provider", "Groq") == "Gemini") 1 else 0)
+        }; content.addView(provider)
+        val key = field("API key (encrypted on this device)", ""); key.inputType = 129; content.addView(key)
+        val groq = field("Groq model", prefs.getString("model", "llama-3.3-70b-versatile") ?: ""); content.addView(groq)
+        val gemini = field("Gemini model", prefs.getString("gemini_model", "gemini-2.0-flash") ?: ""); content.addView(gemini)
+        content.addView(sectionTitle("VOICE"))
+        val voice = Switch(this).apply { text = "Speak assistant replies"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("voice_replies", true) }
+        content.addView(voice)
+        val wake = Switch(this).apply { text = "Background wake-word listening"; setTextColor(Color.WHITE) }
+        content.addView(wake)
+        wake.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); wake.isChecked = false
+                } else try { ContextCompat.startForegroundService(this, Intent(this, WakeService::class.java)) }
+                catch (_: Exception) { wake.isChecked = false }
+            } else stopService(Intent(this, WakeService::class.java))
+        }
+        content.addView(sectionTitle("ANDROID ACCESS"))
+        content.addView(actionButton("Accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        content.addView(actionButton("Notification access settings") { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+        content.addView(actionButton("App permissions") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) })
+        content.addView(actionButton("Save settings") {
+            val encrypted = if (key.text.toString().isNotBlank()) encrypt(key.text.toString().trim()) else prefs.getString("api_key", "") ?: ""
+            prefs.edit().putString("name", name.text.toString().trim().ifBlank { "Mikey" })
+                .putInt("address_mode", address.selectedItemPosition).putString("provider", provider.selectedItem.toString())
+                .putString("api_key", encrypted).putString("model", groq.text.toString().trim().ifBlank { "llama-3.3-70b-versatile" })
+                .putString("gemini_model", gemini.text.toString().trim().ifBlank { "gemini-2.0-flash" })
+                .putBoolean("voice_replies", voice.isChecked).apply()
+            Toast.makeText(this, "Settings saved on this device.", Toast.LENGTH_SHORT).show()
+        })
+        content.addView(label("API keys are encrypted using Android Keystore. Never share your key or commit it to GitHub.", 11, MUTED))
+        scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); page.addView(navBar())
+    }
+
+    private fun showCustomize() {
+        activeTab = "customize"; page.removeAllViews()
+        page.addView(header("Customize", "MAKE THE HOME SCREEN YOURS"))
+        val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(sectionTitle("HOME EXPERIENCE"))
+        content.addView(actionButton("Choose wallpaper") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_WALLPAPER)
+        })
+        content.addView(actionButton("Add Android widget") { pickWidget() })
+        content.addView(actionButton("Open app drawer") { showApps() })
+        content.addView(sectionTitle("SYSTEM CONTROLS"))
+        content.addView(actionButton("Custom media volume") { showVolumeControl() })
+        content.addView(actionButton("Display and lock-screen settings") { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
+        content.addView(actionButton("Set as default home app") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) })
+        content.addView(label("Android's secure lock screen cannot be replaced by a third-party launcher. System settings remain under your control.", 11, MUTED))
+        scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); page.addView(navBar())
+    }
+
+    private fun showVolumeControl() {
+        val seek = SeekBar(this).apply {
+            max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC); progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) { if (user) audio.setStreamVolume(AudioManager.STREAM_MUSIC, p, 0) }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(12)) }
+        box.addView(label("MEDIA VOLUME", 12, CYAN)); box.addView(seek)
+        android.app.AlertDialog.Builder(this).setTitle("Volume").setView(box).setPositiveButton("Done", null).show()
+    }
+
+    private fun navBar(): View {
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
+        listOf("home" to "⌂", "assistant" to "✦", "apps" to "▦", "customize" to "◈").forEach { (tab, glyph) ->
+            val title = when (tab) { "home" -> "Home"; "assistant" -> "AI"; "apps" -> "Apps"; else -> "Style" }
+            bar.addView(TextView(this).apply {
+                text = glyph + "\n" + title; textSize = 11f; gravity = Gravity.CENTER
+                setTextColor(if (activeTab == tab) CYAN else MUTED); setPadding(dp(10), dp(5), dp(10), dp(5))
+                setOnClickListener { when (tab) { "home" -> showHome(); "assistant" -> showAssistant(); "apps" -> showApps(); else -> showCustomize() } }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        return bar
+    }
+
+    private fun pickWidget() {
+        startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK).putExtra(AppWidgetManager.EXTRA_APPWIDGET_HOST_ID, APP_WIDGET_HOST_ID), REQ_PICK_WIDGET)
+    }
+    private fun restoreWidgets(container: LinearLayout) {
+        prefs.getStringSet("widget_ids", emptySet()).orEmpty().forEach { raw ->
+            val id = raw.toIntOrNull() ?: return@forEach
+            widgetManager.getAppWidgetInfo(id)?.let { addWidgetView(container, id, it) }
+        }
+    }
+    private fun addWidgetView(container: LinearLayout, id: Int, info: android.appwidget.AppWidgetProviderInfo) {
+        val view = widgetHost.createView(this, id, info); view.setAppWidget(id, info)
+        container.addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8); bottomMargin = dp(8) })
+    }
+    private fun attachWidget(id: Int, info: android.appwidget.AppWidgetProviderInfo) {
+        val ids = prefs.getStringSet("widget_ids", emptySet()).orEmpty().toMutableSet(); ids.add(id.toString())
+        prefs.edit().putStringSet("widget_ids", ids).apply()
+        widgetContainer?.let { addWidgetView(it, id, info) } ?: showHome()
+    }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != Activity.RESULT_OK || data == null) return
+        when (requestCode) {
+            REQ_PICK_WIDGET -> {
+                val id = data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1); if (id < 0) return
+                pendingWidgetId = id
+                val info = widgetManager.getAppWidgetInfo(id) ?: return
+                if (info.configure != null) startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                    .setComponent(info.configure).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id), REQ_CONFIG_WIDGET)
+                else attachWidget(id, info)
+            }
+            REQ_CONFIG_WIDGET -> {
+                val id = data.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
+                widgetManager.getAppWidgetInfo(id)?.let { attachWidget(id, it) }
+            }
+            REQ_WALLPAPER -> {
+                val uri = data.data ?: return
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                prefs.edit().putString("wallpaper_uri", uri.toString()).apply()
+                Toast.makeText(this, "Wallpaper permission saved.", Toast.LENGTH_SHORT).show()
             }
         }
-        @JavascriptInterface
-        fun speak(text: String) {
-            runOnUiThread {
-                if (ttsReady) {
-                    textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "assistant_reply")
-                } else {
-                    Toast.makeText(this@MainActivity, "Text-to-speech is not ready", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun listenOnce(onResult: (String) -> Unit) {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("Speech recognition unavailable."); return }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC); return
+        }
+        speech?.destroy()
+        speech = SpeechRecognizer.createSpeechRecognizer(this).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { assistantStatus = "LISTENING" }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { assistantStatus = "THINKING" }
+                override fun onError(error: Int) { assistantStatus = "READY"; toast("Didn't catch that. Try again.") }
+                override fun onResults(results: Bundle?) {
+                    assistantStatus = "READY"
+                    results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { onResult(it) }
                 }
-            }
-        }
-
-        @JavascriptInterface
-        fun openInstagram(): Boolean {
-            return try {
-                val launch = packageManager.getLaunchIntentForPackage("com.instagram.android") ?: return false
-                startActivity(launch)
-                true
-            } catch (_: Exception) { false }
-        }
-
-        @JavascriptInterface
-        fun instagramTap(label: String): Boolean =
-            NeelmAccessibilityService.tapInstagramLabel(label)
-
-        @JavascriptInterface
-        fun instagramType(value: String): Boolean =
-            NeelmAccessibilityService.typeInstagramText(value)
-
-        @JavascriptInterface
-        fun openAppFromUrl(rawUrl: String) {
-            runOnUiThread { launchExternalUrl(rawUrl) }
-        }
-
-        @JavascriptInterface
-        fun hasMusicAccess(): Boolean = hasMusicNotificationAccess()
-
-        @JavascriptInterface
-        fun requestMusicAccess() {
-            runOnUiThread {
-                if (hasMusicNotificationAccess()) openBitChord()
-                else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
-        }
-
-        @JavascriptInterface
-        fun openBitChord() {
-            runOnUiThread {
-                val launch = packageManager.getLaunchIntentForPackage("com.music.bitchord")
-                if (launch != null) startActivity(launch)
-                else Toast.makeText(this@MainActivity, "BitChord is not installed", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        @JavascriptInterface
-        fun getMusicState(): String {
-            if (!hasMusicNotificationAccess()) {
-                return org.json.JSONObject().put("access", false).put("connected", false).toString()
-            }
-            return try {
-                val controller = bitChordController()
-                val metadata = controller?.metadata
-                val playback = controller?.playbackState
-                org.json.JSONObject()
-                    .put("access", true)
-                    .put("connected", controller != null)
-                    .put("title", metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
-                    .put("artist", metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "")
-                    .put("album", metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
-                    .put("playing", playback?.state == PlaybackState.STATE_PLAYING)
-                    .put("position", playback?.position ?: 0L)
-                    .put("duration", metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
-                    .toString()
-            } catch (_: Exception) {
-                org.json.JSONObject().put("access", true).put("connected", false).toString()
-            }
-        }
-
-        @JavascriptInterface
-        fun musicAction(action: String): Boolean {
-            val controller = bitChordController() ?: return false
-            return try {
-                when (action) {
-                    "play" -> controller.transportControls.play()
-                    "pause" -> controller.transportControls.pause()
-                    "toggle" -> {
-                        if (controller.playbackState?.state == PlaybackState.STATE_PLAYING)
-                            controller.transportControls.pause()
-                        else controller.transportControls.play()
-                    }
-                    "next" -> controller.transportControls.skipToNext()
-                    "previous" -> controller.transportControls.skipToPrevious()
-                    else -> return false
-                }
-                true
-            } catch (_: Exception) { false }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN"))
         }
     }
 
-    private fun bitChordController(): MediaController? {
-        if (!hasMusicNotificationAccess()) return null
-        return try {
-            val manager = getSystemService(MediaSessionManager::class.java)
-            manager.getActiveSessions(ComponentName(this, MusicNotificationListener::class.java))
-                .firstOrNull { it.packageName == "com.music.bitchord" }
-        } catch (_: Exception) { null }
+    private fun encrypt(value: String): String {
+        if (value.isBlank()) return ""
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE, secretKey())
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
     }
-
-    private fun hasMusicNotificationAccess(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        return enabled.split(':').any { item ->
-            val component = ComponentName.unflattenFromString(item)
-            component?.packageName == packageName &&
-                component.className == MusicNotificationListener::class.java.name
+    private fun decrypt(value: String?): String? = try {
+        if (value.isNullOrBlank()) null else {
+            val bytes = Base64.decode(value, Base64.NO_WRAP); val iv = bytes.copyOfRange(0, 12)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8)
         }
+    } catch (_: Exception) { null }
+    private fun secretKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = "assistant_api_key_v1"
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build())
+        return generator.generateKey()
     }
 
-    private fun launchExternalUrl(rawUrl: String) {
-        val packageName = when {
-            rawUrl.contains("com.whatsapp.w4b") || rawUrl.contains("whatsapp-business", true) -> "com.whatsapp.w4b"
-            rawUrl.contains("whatsapp", true) -> "com.whatsapp"
-            rawUrl.contains("instagram", true) -> "com.instagram.android"
-            rawUrl.contains("youtube", true) || rawUrl.contains("youtu.be", true) -> "com.google.android.youtube"
-            else -> null
-        }
-        try {
-            if (rawUrl.startsWith("intent:")) {
-                val intent = Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME)
-                startActivity(intent)
-                return
-            }
-            if (packageName != null) {
-                val launch = packageManager.getLaunchIntentForPackage(packageName)
-                if (launch != null) startActivity(launch)
-                else Toast.makeText(this, "App is not installed", Toast.LENGTH_SHORT).show()
-                return
-            }
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)))
-        } catch (_: Exception) {
-            Toast.makeText(this, "Couldn't open that app", Toast.LENGTH_SHORT).show()
-        }
+    private fun field(hintText: String, value: String) = EditText(this).apply {
+        hint = hintText; setHintTextColor(MUTED); setTextColor(Color.WHITE); textSize = 14f; setText(value)
+        background = rounded(Color.rgb(20, 31, 49), 14); setPadding(dp(13), dp(10), dp(13), dp(10))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) }
+    }
+    private fun sectionTitle(text: String) = label(text, 11, CYAN).apply { setPadding(0, dp(16), 0, dp(8)) }
+    private fun card() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; setPadding(dp(15), dp(14), dp(15), dp(14))
+        background = rounded(Color.argb(225, 15, 27, 44), 20)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(13) }
+    }
+    private fun label(text: String, size: Int, color: Int) = TextView(this).apply { this.text = text; textSize = size.toFloat(); setTextColor(color) }
+    private fun textButton(text: String, size: Int = 18, action: () -> Unit) = TextView(this).apply {
+        this.text = text; textSize = size.toFloat(); gravity = Gravity.CENTER; setTextColor(CYAN)
+        setPadding(dp(10), dp(8), dp(10), dp(8)); setOnClickListener { action() }
+    }
+    private fun actionButton(text: String, action: () -> Unit) = TextView(this).apply {
+        this.text = text; textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(14), dp(13), dp(14), dp(13))
+        background = rounded(Color.rgb(22, 38, 58), 14)
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        setOnClickListener { action() }
+    }
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), Color.argb(55, 120, 190, 220))
+    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+    private fun greeting() = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+        in 5..11 -> "morning"; in 12..16 -> "afternoon"; else -> "evening"
+    }
+    private fun displayName(): String {
+        val name = prefs.getString("name", "Mikey") ?: "Mikey"
+        return when (prefs.getInt("address_mode", 0)) { 1 -> "Sir"; 2 -> "Sir " + name; else -> name }
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshPermissionPanel()
-    }
-
+    override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
+    override fun onStop() { try { widgetHost.stopListening() } catch (_: Exception) {}; super.onStop() }
     override fun onDestroy() {
-        textToSpeech?.stop()
-        unregisterReceiver(voiceEvents)
-        textToSpeech?.shutdown()
-        textToSpeech = null
-        super.onDestroy()
+        try { unregisterReceiver(voiceEvents) } catch (_: Exception) {}
+        speech?.destroy(); tts?.stop(); tts?.shutdown(); super.onDestroy()
+    }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                AudioManager.FLAG_SHOW_UI)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toast("Microphone access granted.")
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        webView.saveState(outState)
-        super.onSaveInstanceState(outState)
+    private inner class LivingLightformView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND
+            maskFilter = android.graphics.BlurMaskFilter(dp(8).toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        private val path = Path()
+        private var phase = 0f
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas); val w = width.toFloat(); val h = height.toFloat()
+            for (ribbon in 0..4) {
+                path.reset()
+                for (step in 0..80) {
+                    val x = w * (.12f + step / 80f * .76f)
+                    val t = step / 80f * Math.PI * 2
+                    val wave = kotlin.math.sin(t + phase + ribbon * 1.18f) * (h * (.12f + ribbon * .012f))
+                    val bend = kotlin.math.cos(t * .55 + ribbon * 1.18f) * h * .10f
+                    val y = h * .5f + wave + bend
+                    if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                val color = intArrayOf(CYAN, Color.rgb(104,129,255), Color.rgb(54,218,204), Color.rgb(170,111,255), Color.rgb(95,175,255))[ribbon]
+                paint.color = color; paint.alpha = 185; paint.strokeWidth = dp(1.5).toFloat()
+                glow.color = color; glow.alpha = 90; glow.strokeWidth = dp(7).toFloat()
+                canvas.drawPath(path, glow); canvas.drawPath(path, paint)
+            }
+            phase += .035f; postInvalidateDelayed(32)
+        }
     }
 
-    @Deprecated("Deprecated in Android")
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
-        else super.onBackPressed()
+    companion object {
+        private const val APP_WIDGET_HOST_ID = 0x41535354
+        private const val REQ_PICK_WIDGET = 401
+        private const val REQ_CONFIG_WIDGET = 402
+        private const val REQ_WALLPAPER = 403
+        private const val REQ_MIC = 404
+        private const val ACTION_WAKE = "com.assistingmikey.assistant.WAKE"
+        private const val ACTION_COMMAND = "com.assistingmikey.assistant.COMMAND"
+        private val CYAN = Color.rgb(92, 222, 232)
+        private val MUTED = Color.rgb(135, 156, 180)
     }
 }
