@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm · v30</title>
+<title>⚚</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -340,10 +340,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 </style></head>
 <body>
 <video id="wallpaper" autoplay muted loop playsinline aria-hidden="true"><source src="assets/VID_28_12_2026_12_11_33.mp4" type="video/mp4"></video><div id="avatarAction" aria-hidden="true"></div>
-<header>
- <h3>⚚ Neelm</h3>
- <div class="headActions"><span class="status" id="status">● ONLINE · v29</span></div>
-</header>
+<span id="status" hidden></span>
 
 
 <main>
@@ -1026,7 +1023,7 @@ async function send() {
 
  busy = true;
  thinking.textContent = "Thinking...";
- status.textContent = "● THINKING";
+ status.textContent = "";
  document.getElementById("send").disabled = true;
 
  try {
@@ -1071,7 +1068,7 @@ async function send() {
  } finally {
   busy = false;
   thinking.textContent = "";
-  status.textContent = "● ONLINE · v29";
+  status.textContent = "";
   document.getElementById("send").disabled = false;
  }
 }
