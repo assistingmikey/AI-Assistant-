@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm · v28</title>
+<title>⚚ Neelm · v29</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -292,10 +292,10 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 </style>
 </head>
 <body>
-<div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" style="display:none" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
+<div id="avatarStage" style="visibility:hidden"><img id="conceptAvatar" src="assets/neelm-concept.svg" style="display:none" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
- <div class="headActions"><span class="status" id="status">● ONLINE · v28</span></div>
+ <div class="headActions"><span class="status" id="status">● ONLINE · v29</span></div>
 </header>
 
 
@@ -313,7 +313,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  </div>
 
  </section>
- <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div> <details class="config"><summary>Settings &amp; voice</summary><div class="settings"><label>3D character (.glb)<input id="avatarFile" type="file" accept=".glb,model/gltf-binary"></label></div><p class="muted" id="avatarStatus">Choose a rigged character model to display it.</p>
+ <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div> <details class="config"><summary>Settings &amp; voice</summary><div class="settings"><label><input type="checkbox" id="showPrototype"> Show 3D prototype</label></div><div class="settings"><label>3D character (.glb)<input id="avatarFile" type="file" accept=".glb,model/gltf-binary"></label></div><p class="muted" id="avatarStatus">Choose a rigged character model to display it.</p>
  <div class="settings">
   <input id="key" type="password" placeholder="Gemini API key">
   <button onclick="toggleKey()">Show</button>
@@ -579,6 +579,7 @@ function getLocation() {
 
 // OPEN APPS AND WEBSITES
 const avatar = document.getElementById("neelmAvatar");
+ document.getElementById("showPrototype").addEventListener("change",e=>{document.getElementById("avatarStage").style.visibility=e.target.checked?"visible":"hidden";});
 let avatarUrl = null;
 document.getElementById("avatarFile").addEventListener("change", e => {
  const file=e.target.files[0]; if(!file)return;
@@ -771,7 +772,7 @@ async function send() {
  } finally {
   busy = false;
   thinking.textContent = "";
-  status.textContent = "● ONLINE · v28";
+  status.textContent = "● ONLINE · v29";
   document.getElementById("send").disabled = false;
  }
 }
