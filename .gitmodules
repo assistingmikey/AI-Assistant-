@@ -1,0 +1,3 @@
+[submodule "upstream/jarvis"]
+	path = upstream/jarvis
+	url = https://github.com/AnaaySampat/jarvis.git
