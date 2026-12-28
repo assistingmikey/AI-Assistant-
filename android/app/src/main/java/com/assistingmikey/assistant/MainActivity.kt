@@ -90,7 +90,16 @@ class MainActivity : ComponentActivity() {
     private fun buildShell() {
         root = FrameLayout(this)
         val wallpaper = prefs.getString("wallpaper_uri", null)
-        if (wallpaper.isNullOrBlank()) Polish.background(root)
+        if (wallpaper.isNullOrBlank()) {
+            val palettes = listOf(
+                intArrayOf(0xff10152e.toInt(), 0xff182f50.toInt(), 0xff050914.toInt()),
+                intArrayOf(0xff30154e.toInt(), 0xff632d83.toInt(), 0xff0b0a21.toInt()),
+                intArrayOf(0xff082c3b.toInt(), 0xff087a86.toInt(), 0xff061523.toInt()),
+                intArrayOf(0xff3c1526.toInt(), 0xff9a412d.toInt(), 0xff170d1a.toInt()))
+            val preset = prefs.getInt("preset_wallpaper", 0).coerceIn(0, 3)
+            if (preset == 0) Polish.background(root)
+            else root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, palettes[preset])
+        }
         if (!wallpaper.isNullOrBlank()) {
             try {
                 root.addView(ImageView(this).apply {
@@ -113,6 +122,7 @@ class MainActivity : ComponentActivity() {
         }
         space = Space3D(this)
         root.addView(space, FrameLayout.LayoutParams(-1, -1))
+        page.setOnLongClickListener { if (activeTab == "home") { showLauncherMenu(); true } else false }
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
@@ -150,10 +160,6 @@ class MainActivity : ComponentActivity() {
         space?.visibility = View.VISIBLE
         activeTab = "home"; page.removeAllViews()
         page.requestApplyInsets()
-        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(label("YOUR SPACE", 11, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(textButton("⋮", 24) { showLauncherMenu() })
-        page.addView(top)
         page.addView(label(greeting(), 13, CYAN).apply { gravity = Gravity.CENTER })
         val depth = DepthLayout(this, prefs.getString("wallpaper_uri", null), prefs.getInt("wallpaper_dim", 160))
         val clockCard = LinearLayout(this).apply {
@@ -180,8 +186,9 @@ class MainActivity : ComponentActivity() {
         if (prefs.getBoolean("dock_visible", true)) {
             val dock = LinearLayout(this).apply { gravity = Gravity.CENTER; Glass.card(this, radius = 32, pad = 6) }
             dockPackages().forEach { info ->
-                val item = glassIcon(info.loadIcon(packageManager)).apply {
-                    contentDescription = info.loadLabel(packageManager).toString()
+                val item = glassIcon(customIcon(info)).apply {
+                    setOnLongClickListener { editApp(info) { showHome() }; true }
+                    contentDescription = appLabel(info)
                     setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
                 }
                 dock.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
@@ -247,8 +254,8 @@ class MainActivity : ComponentActivity() {
                 setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
                 setOnLongClickListener { pickPageApps(index); true }
             }
-            item.addView(glassIcon(info.loadIcon(packageManager)), LinearLayout.LayoutParams(dp(52), dp(52)))
-            item.addView(label(info.loadLabel(packageManager).toString(), 11, Color.WHITE).apply { gravity = Gravity.CENTER })
+            item.addView(glassIcon(customIcon(info)), LinearLayout.LayoutParams(dp(52), dp(52)))
+            item.addView(label(appLabel(info), 11, Color.WHITE).apply { gravity = Gravity.CENTER })
             grid.addView(item, GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
         }
         if (pageApps(index).isEmpty() && pageWidgetIds(index).isEmpty())
@@ -369,7 +376,7 @@ class MainActivity : ComponentActivity() {
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val icons = apps.map { info ->
             val bitmap = Bitmap.createBitmap(dp(56), dp(56), Bitmap.Config.ARGB_8888)
-            val drawable = info.loadIcon(packageManager)
+            val drawable = customIcon(info)
             drawable.setBounds(0, 0, bitmap.width, bitmap.height)
             drawable.draw(Canvas(bitmap))
             bitmap
@@ -527,6 +534,77 @@ class MainActivity : ComponentActivity() {
         super.onBackPressed()
     }
 
+
+    private fun appLabel(info: android.content.pm.ResolveInfo): String =
+        prefs.getString("label_" + info.activityInfo.packageName, null) ?: info.loadLabel(packageManager).toString()
+    private fun appSize(info: android.content.pm.ResolveInfo): Int =
+        prefs.getInt("size_" + info.activityInfo.packageName, prefs.getInt("app_icon_size", 42)).coerceIn(28, 96)
+    private fun customIcon(info: android.content.pm.ResolveInfo): android.graphics.drawable.Drawable {
+        val pkg = prefs.getString("icon_" + info.activityInfo.packageName, null)
+        return try { if (pkg == null) info.loadIcon(packageManager) else packageManager.getApplicationIcon(pkg) }
+        catch (_: Exception) { info.loadIcon(packageManager) }
+    }
+    private fun editApp(info: android.content.pm.ResolveInfo, refresh: () -> Unit) {
+        val pkg = info.activityInfo.packageName
+        android.app.AlertDialog.Builder(this).setTitle(appLabel(info))
+            .setItems(arrayOf("Rename", "Resize", "Change logo", "Reset appearance")) { _, which ->
+            when (which) {
+                0 -> {
+                    val input = field("App name", appLabel(info))
+                    android.app.AlertDialog.Builder(this).setTitle("App name").setView(input)
+                        .setPositiveButton("Save") { _, _ ->
+                            val name = input.text.toString().trim()
+                            if (name.isNotEmpty()) prefs.edit().putString("label_" + pkg, name).apply()
+                            refresh()
+                        }.setNegativeButton("Cancel", null).show()
+                }
+                1 -> {
+                    val slider = SeekBar(this).apply { max = 68; progress = appSize(info) - 28 }
+                    android.app.AlertDialog.Builder(this).setTitle("Icon size").setView(slider)
+                        .setPositiveButton("Save") { _, _ ->
+                            prefs.edit().putInt("size_" + pkg, slider.progress + 28).apply(); refresh()
+                        }.setNegativeButton("Cancel", null).show()
+                }
+                2 -> {
+                    val apps = launchableApps()
+                    android.app.AlertDialog.Builder(this).setTitle("Choose a logo from installed apps")
+                        .setItems(apps.map { it.loadLabel(packageManager).toString() }.toTypedArray()) { _, i ->
+                            prefs.edit().putString("icon_" + pkg, apps[i].activityInfo.packageName).apply(); refresh()
+                        }.setNegativeButton("Cancel", null).show()
+                }
+                3 -> { prefs.edit().remove("label_" + pkg).remove("size_" + pkg).remove("icon_" + pkg).apply(); refresh() }
+            }
+        }.show()
+    }
+    private fun showCoolShyt() {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        val dialog = android.app.Dialog(this)
+        val colors = listOf(
+            "Midnight" to intArrayOf(0xff10152e.toInt(), 0xff182f50.toInt(), 0xff050914.toInt()),
+            "Neon violet" to intArrayOf(0xff30154e.toInt(), 0xff632d83.toInt(), 0xff0b0a21.toInt()),
+            "Ocean" to intArrayOf(0xff082c3b.toInt(), 0xff087a86.toInt(), 0xff061523.toInt()),
+            "Ember" to intArrayOf(0xff3c1526.toInt(), 0xff9a412d.toInt(), 0xff170d1a.toInt()))
+        panel.addView(label("Wallpapers", 18, Color.WHITE))
+        colors.forEachIndexed { index, entry ->
+            panel.addView(actionButton(entry.first) {
+                prefs.edit().remove("wallpaper_uri").putInt("preset_wallpaper", index).apply()
+                dialog.dismiss(); buildShell(); showHome()
+            }.apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, entry.second) })
+        }
+        panel.addView(label("System sounds", 18, Color.WHITE))
+        listOf("Ringtone" to 1, "Notification" to 2, "Alarm" to 4).forEach { (name, type) ->
+            panel.addView(actionButton("Choose " + name) {
+                dialog.dismiss()
+                val intent = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, type)
+                    .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, name)
+                    .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                startActivityForResult(intent, 410 + type)
+            })
+        }
+        dialog.setContentView(ScrollView(this).apply { addView(panel) }); dialog.show()
+    }
+
     private fun showLauncherMenu() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -537,8 +615,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 0, 0, dp(12))
         })
         val dialog = android.app.Dialog(this)
-        listOf("All apps" to { showApps() }, "Edit home widgets" to { editHomeWidgets() }, "Customize" to { showCustomize() },
-            "Settings" to { showSettings() }).forEach { (title, action) ->
+        listOf("Settings" to { showSettings() }, "Add widgets" to { pickWidget() }, "Edit launcher" to { showCustomize() }, "All apps" to { showApps() }, "Manage widgets" to { if (homePage == 0) editHomeWidgets() else editExtraPage(homePage) }).forEach { (title, action) ->
             panel.addView(actionButton(title) { dialog.dismiss(); action() })
         }
         dialog.setContentView(panel)
@@ -802,11 +879,12 @@ class MainActivity : ComponentActivity() {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(3), dp(11), dp(3), dp(11))
                     setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
                 }
-                val iconSize = prefs.getInt("app_icon_size", 42).coerceIn(32, 72)
-                item.addView(glassIcon(info.loadIcon(packageManager)),
+                item.setOnLongClickListener { editApp(info) { showApps(search.text.toString()) }; true }
+                val iconSize = appSize(info)
+                item.addView(glassIcon(customIcon(info)),
                     LinearLayout.LayoutParams(dp(iconSize + 12), dp(iconSize + 12)))
                 item.addView(TextView(this).apply {
-                    text = info.loadLabel(packageManager).toString(); textSize = 11f; gravity = Gravity.CENTER; maxLines = 2; setTextColor(Color.WHITE)
+                    text = appLabel(info); textSize = 11f; gravity = Gravity.CENTER; maxLines = 2; setTextColor(Color.WHITE)
                 })
                 grid.addView(item, GridLayout.LayoutParams().apply { width = 0; height = -2; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
             }
@@ -837,6 +915,7 @@ class MainActivity : ComponentActivity() {
             android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
                 .setPositiveButton("OK", null).show()
         }
+        menuItem("cool shyt") { showCoolShyt() }
         menuItem("Chat") { showAssistant() }
         menuItem("Memory") { info("Memory", "Chat history is available in Chat. Long-term memory is not configured yet.") }
         menuItem("Skills") { info("Skills", "Ask the assistant to help with a task in Chat.") }
@@ -1125,6 +1204,19 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (requestCode in listOf(411, 412, 414)) {
+            val uri = data?.getParcelableExtra<Uri>(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            try {
+                if (Settings.System.canWrite(this)) {
+                    android.media.RingtoneManager.setActualDefaultRingtoneUri(this, requestCode - 410, uri)
+                    toast("Sound applied.")
+                } else {
+                    toast("Allow modify system settings to apply sounds, then choose again.")
+                    startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName)))
+                }
+            } catch (_: Exception) { toast("Could not apply sound.") }
+            return
+        }
         when (requestCode) {
             REQ_PICK_WIDGET -> {
                 val id = data?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId) ?: pendingWidgetId
@@ -1248,9 +1340,6 @@ class MainActivity : ComponentActivity() {
     }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-    private fun greeting() = when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
-        in 5..11 -> "morning"; in 12..16 -> "afternoon"; else -> "evening"
-    }
     private fun displayName(): String {
         val name = prefs.getString("name", "Mikey") ?: "Mikey"
         return when (prefs.getInt("address_mode", 0)) { 1 -> "Sir"; 2 -> "Sir " + name; else -> name }
