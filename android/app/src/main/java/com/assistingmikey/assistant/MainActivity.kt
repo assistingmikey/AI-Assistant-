@@ -579,54 +579,46 @@ class MainActivity : ComponentActivity() {
         }
         content.addView(gridToggle)
         fun sliderSetting(title: String, key: String, min: Int, max: Int, default: Int) {
-            content.addView(label(title, 12, MUTED))
-            val slider = SeekBar(this).apply {
+            val value = label("", 12, MUTED).apply { setPadding(0, dp(12), 0, dp(2)) }
+            fun update(n: Int) { value.text = "$" + "title  •  " + n }
+            val initial = prefs.getInt(key, default).coerceIn(min, max)
+            update(initial)
+            content.addView(value)
+            content.addView(SeekBar(this).apply {
                 this.max = max - min
-                progress = (prefs.getInt(key, default) - min).coerceIn(0, max - min)
-            }
-            content.addView(slider)
-            content.addView(actionButton("Save " + title) {
-                prefs.edit().putInt(key, slider.progress + min).apply()
-                toast("Saved. Return home to preview.")
+                progress = initial - min
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                        if (fromUser) update(p + min)
+                    }
+                    override fun onStartTrackingTouch(s: SeekBar) {}
+                    override fun onStopTrackingTouch(s: SeekBar) {
+                        prefs.edit().putInt(key, s.progress + min).apply()
+                    }
+                })
             })
         }
-        sliderSetting("Clock size", "clock_size", 32, 80, 48)
-        sliderSetting("Orbit app count", "orbit_count", 3, 8, 8)
+        sliderSetting("Clock size", "clock_size", 32, 128, 96)
+        sliderSetting("Orbit app count", "orbit_count", 3, 8, 6)
         sliderSetting("Orbit icon size", "orbit_size", 16, 36, 25)
         sliderSetting("Orbit width", "orbit_width", 25, 43, 40)
         content.addView(sectionTitle("HOME EXPERIENCE"))
-        content.addView(label("AI heart height", 12, MUTED))
-        val heartSize = SeekBar(this).apply {
-            max = 96; progress = (prefs.getInt("heart_height", 94) - 64).coerceIn(0, 96)
-        }
-        content.addView(heartSize)
-        content.addView(actionButton("Save heart size") {
-            prefs.edit().putInt("heart_height", heartSize.progress + 64).apply()
-            toast("Heart size saved. Return home to preview.")
-        })
-        content.addView(label("Wallpaper dimming", 12, MUTED))
-        val dim = SeekBar(this).apply { max = 220; progress = prefs.getInt("wallpaper_dim", 160) }
-        content.addView(dim)
-        content.addView(actionButton("Save wallpaper dimming") {
-            prefs.edit().putInt("wallpaper_dim", dim.progress).apply()
-            buildShell(); showCustomize()
-        })
+        sliderSetting("AI heart height", "heart_height", 64, 160, 72)
+        sliderSetting("Wallpaper dimming", "wallpaper_dim", 0, 220, 160)
         content.addView(label("App drawer columns", 12, MUTED))
         val columns = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("3", "4", "5", "6"))
+            adapter = darkAdapter(listOf("3", "4", "5", "6"))
             setSelection((prefs.getInt("drawer_columns", 4) - 3).coerceIn(0, 3))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: AdapterView<*>?, v: View?, position: Int, id: Long) {
+                    prefs.edit().putInt("drawer_columns", position + 3).apply()
+                }
+                override fun onNothingSelected(p: AdapterView<*>?) {}
+            }
         }
         content.addView(columns)
-        content.addView(label("App icon size", 12, MUTED).apply { setPadding(0, dp(10), 0, dp(3)) })
-        val iconSize = SeekBar(this).apply {
-            max = 40; progress = (prefs.getInt("app_icon_size", 42) - 32).coerceIn(0, 40)
-        }
-        content.addView(iconSize)
-        content.addView(actionButton("Save launcher layout") {
-            prefs.edit().putInt("drawer_columns", columns.selectedItem.toString().toInt())
-                .putInt("app_icon_size", iconSize.progress + 32).apply()
-            Toast.makeText(this, "Launcher layout saved.", Toast.LENGTH_SHORT).show()
-        })
+        sliderSetting("App icon size", "app_icon_size", 32, 72, 42)
+        content.addView(label("Changes save automatically. Return home to preview.", 11, MUTED))
         content.addView(actionButton("Choose wallpaper") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_WALLPAPER)
         })
