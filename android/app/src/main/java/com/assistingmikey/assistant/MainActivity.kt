@@ -4,6 +4,12 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ComponentName
+import android.provider.Settings
+import android.media.session.MediaSessionManager
+import android.media.session.MediaController
+import android.media.MediaMetadata
+import android.media.session.PlaybackState
 import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -175,6 +181,88 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun openAppFromUrl(rawUrl: String) {
             runOnUiThread { launchExternalUrl(rawUrl) }
+        }
+
+        @JavascriptInterface
+        fun hasMusicAccess(): Boolean = hasMusicNotificationAccess()
+
+        @JavascriptInterface
+        fun requestMusicAccess() {
+            runOnUiThread {
+                if (hasMusicNotificationAccess()) openBitChord()
+                else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+
+        @JavascriptInterface
+        fun openBitChord() {
+            runOnUiThread {
+                val launch = packageManager.getLaunchIntentForPackage("com.music.bitchord")
+                if (launch != null) startActivity(launch)
+                else Toast.makeText(this@MainActivity, "BitChord is not installed", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        @JavascriptInterface
+        fun getMusicState(): String {
+            if (!hasMusicNotificationAccess()) {
+                return org.json.JSONObject().put("access", false).put("connected", false).toString()
+            }
+            return try {
+                val controller = bitChordController()
+                val metadata = controller?.metadata
+                val playback = controller?.playbackState
+                org.json.JSONObject()
+                    .put("access", true)
+                    .put("connected", controller != null)
+                    .put("title", metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
+                    .put("artist", metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "")
+                    .put("album", metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
+                    .put("playing", playback?.state == PlaybackState.STATE_PLAYING)
+                    .put("position", playback?.position ?: 0L)
+                    .put("duration", metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+                    .toString()
+            } catch (_: Exception) {
+                org.json.JSONObject().put("access", true).put("connected", false).toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun musicAction(action: String): Boolean {
+            val controller = bitChordController() ?: return false
+            return try {
+                when (action) {
+                    "play" -> controller.transportControls.play()
+                    "pause" -> controller.transportControls.pause()
+                    "toggle" -> {
+                        if (controller.playbackState?.state == PlaybackState.STATE_PLAYING)
+                            controller.transportControls.pause()
+                        else controller.transportControls.play()
+                    }
+                    "next" -> controller.transportControls.skipToNext()
+                    "previous" -> controller.transportControls.skipToPrevious()
+                    else -> return false
+                }
+                true
+            } catch (_: Exception) { false }
+        }
+    }
+
+    private fun bitChordController(): MediaController? {
+        if (!hasMusicNotificationAccess()) return null
+        return try {
+            val manager = getSystemService(MediaSessionManager::class.java)
+            manager.getActiveSessions(ComponentName(this, MusicNotificationListener::class.java))
+                .firstOrNull { it.packageName == "com.music.bitchord" }
+        } catch (_: Exception) { null }
+    }
+
+    private fun hasMusicNotificationAccess(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        return enabled.split(':').any { item ->
+            val component = ComponentName.unflattenFromString(item)
+            component?.packageName == packageName &&
+                component.className == MusicNotificationListener::class.java.name
         }
     }
 
