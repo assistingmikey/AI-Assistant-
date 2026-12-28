@@ -796,6 +796,19 @@ class MainActivity : ComponentActivity() {
         Polish.roundIcon(this)
     }
 
+    private fun darkAdapter(items: List<String>) =
+        object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                super.getView(position, convertView, parent).also {
+                    (it as TextView).setTextColor(Color.WHITE)
+                }
+            override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                super.getDropDownView(position, convertView, parent).also {
+                    (it as TextView).setTextColor(Color.WHITE)
+                    it.setBackgroundColor(Color.rgb(20, 28, 45))
+                }
+        }
+
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), Color.argb(55, 120, 190, 220))
     }
