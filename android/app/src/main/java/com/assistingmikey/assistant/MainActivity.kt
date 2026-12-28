@@ -676,7 +676,7 @@ class MainActivity : ComponentActivity() {
                     if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
                 val color = intArrayOf(CYAN, Color.rgb(104,129,255), Color.rgb(54,218,204), Color.rgb(170,111,255), Color.rgb(95,175,255))[ribbon]
-                paint.color = color; paint.alpha = 185; paint.strokeWidth = dp(1.5).toFloat()
+                paint.color = color; paint.alpha = 185; paint.strokeWidth = dp(2).toFloat()
                 glow.color = color; glow.alpha = 90; glow.strokeWidth = dp(7).toFloat()
                 canvas.drawPath(path, glow); canvas.drawPath(path, paint)
             }
