@@ -124,14 +124,13 @@ class MainActivity : ComponentActivity() {
         val clockCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = rounded(Color.argb(115, 24, 37, 61), 28)
-            setPadding(dp(16), dp(14), dp(16), dp(16))
+            Glass.card(this, radius = 28, pad = 16)
         }
         clockCard.addView(TextView(this).apply {
             text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-            textSize = prefs.getInt("clock_size", 48).toFloat()
-            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            Glass.clock(this)
+            gravity = Gravity.CENTER
+            textSize = prefs.getInt("clock_size", 96).toFloat()
         })
         clockCard.addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED).apply { gravity = Gravity.CENTER })
         page.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
@@ -143,8 +142,7 @@ class MainActivity : ComponentActivity() {
         space.addView(OrbitView(this), FrameLayout.LayoutParams(-1, -1))
         page.addView(space, LinearLayout.LayoutParams(-1, 0, 1f))
         val dock = LinearLayout(this).apply {
-            gravity = Gravity.CENTER; background = rounded(Color.argb(140, 22, 32, 52), 26)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            gravity = Gravity.CENTER; Glass.card(this, radius = 36, pad = 8)
         }
         val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }.distinctBy { it.activityInfo.packageName }
@@ -340,8 +338,7 @@ class MainActivity : ComponentActivity() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val input = EditText(this).apply {
             hint = "Message your assistant…"; setHintTextColor(MUTED); setTextColor(Color.WHITE); textSize = 15f
-            maxLines = 3; background = rounded(Color.rgb(20, 31, 49), 18)
-            setPadding(dp(13), dp(10), dp(13), dp(10))
+            maxLines = 3; Glass.card(this, radius = 18, pad = 12)
         }
         row.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(textButton("➤") {
