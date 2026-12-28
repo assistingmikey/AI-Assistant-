@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.assistingmikey.assistant.standalone"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 30
         versionCode = 2
         versionName = "1.1"
