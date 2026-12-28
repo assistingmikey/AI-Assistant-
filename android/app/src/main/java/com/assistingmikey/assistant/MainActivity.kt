@@ -260,6 +260,7 @@ class MainActivity : ComponentActivity() {
         }
         if (pageApps(index).isEmpty() && pageWidgetIds(index).isEmpty())
             content.addView(label("Empty space • Add apps or widgets below", 15, MUTED).apply { gravity = Gravity.CENTER; setPadding(0, dp(48), 0, dp(24)) })
+        content.setOnLongClickListener { showLauncherMenu(); true }
         page.addView(actionButton("Edit page") { editExtraPage(index) })
         page.addView(actionButton("Main home") { showHome() })
     }
@@ -463,7 +464,11 @@ class MainActivity : ComponentActivity() {
                     dragging = false
                     if (e.eventTime - lastTime > 100) speed = idle
                     speed = speed.coerceIn(-12f, 12f)
-                    if (!moved) {
+                    if (!moved && e.eventTime - e.downTime >= 500) {
+                        speed = idle
+                        val i = points.indexOfFirst { kotlin.math.hypot(it.first - e.x, it.second - e.y) < iconRadius() + dp(6) }
+                        if (i >= 0) editApp(apps[i]) { showHome() } else showLauncherMenu()
+                    } else if (!moved) {
                         speed = idle
                         val i = points.indexOfFirst { kotlin.math.hypot(it.first - e.x, it.second - e.y) < iconRadius() + dp(6) }
                         if (i >= 0) packageManager.getLaunchIntentForPackage(apps[i].activityInfo.packageName)?.let { startActivity(it) }
