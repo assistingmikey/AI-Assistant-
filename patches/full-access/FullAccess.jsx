@@ -52,7 +52,7 @@ export default function FullAccess({ onNavigate }) {
           : item.action === "notification_access"
             ? await requestNotificationAccess()
             : await androidPlatform.system.control(
-                item.action === "accessibility" ? "accessibility" : "app_permissions",
+                item.action === "accessibility" ? "accessibility" : item.action === "notifications" ? "notifications" : "app_permissions",
               );
       setNote(result?.summary || "Returned from Android settings. Refresh to check the status.");
     } finally {
