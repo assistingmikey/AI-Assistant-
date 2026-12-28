@@ -50,6 +50,9 @@ class MainActivity : ComponentActivity() {
         else Toast.makeText(this, "Microphone permission was not granted", Toast.LENGTH_SHORT).show()
         refreshPermissionPanel()
     }
+    private val micAccessOnly = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        refreshPermissionPanel()
+    }
     private val generalPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { refreshPermissionPanel() }
@@ -192,7 +195,7 @@ class MainActivity : ComponentActivity() {
                     "microphone" -> {
                         if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                             startWakeService()
-                        } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                        } else micAccessOnly.launch(Manifest.permission.RECORD_AUDIO)
                     }
                     "location" -> {
                         val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -346,6 +349,11 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             Toast.makeText(this, "Couldn't open that app", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshPermissionPanel()
     }
 
     override fun onDestroy() {
