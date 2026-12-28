@@ -651,6 +651,48 @@ class MainActivity : ComponentActivity() {
         activeTab = "settings"; page.removeAllViews()
         page.addView(header("Settings", "IDENTITY • AI • VOICE • PERMISSIONS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val menu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        content.addView(actionButton("Menu ▾") {
+            menu.visibility = if (menu.visibility == View.GONE) View.VISIBLE else View.GONE
+        })
+        content.addView(menu)
+        fun menuItem(title: String, subtitle: String = "", action: () -> Unit) {
+            menu.addView(actionButton(if (subtitle.isEmpty()) title else "$title  •  $subtitle") { action() })
+        }
+        fun info(title: String, message: String) {
+            android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
+                .setPositiveButton("OK", null).show()
+        }
+        menuItem("Chat") { showAssistant() }
+        menuItem("Memory") { info("Memory", "Chat history is available in Chat. Long-term memory is not configured yet.") }
+        menuItem("Skills") { info("Skills", "Ask the assistant to help with a task in Chat.") }
+        menuItem("Ideas", "Things you can ask") {
+            info("Ideas", "Try asking for writing help, explanations, or ideas.")
+        }
+        menuItem("Artifacts", "Pages, documents, code") {
+            info("Artifacts", "Dedicated artifact editing is not available in this build.")
+        }
+        menuItem("Activities", "Read, steps & gestures") {
+            info("Activities", "Activity history is not available in this build.")
+        }
+        menuItem("Tasks") { info("Tasks", "Task scheduling is not available in this build.") }
+        menuItem("PC & TV") { info("PC & TV", "Device pairing is not available in this build.") }
+        menuItem("Phone controls") {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
+        }
+        menuItem("Appearance") { showCustomize() }
+        menuItem("Settings") { menu.visibility = View.GONE }
+        menuItem("Docs", "How to use JARVIS") {
+            info("How to use JARVIS", "Tap the heart on Home to chat. Open Customize to change your launcher and wallpaper.")
+        }
+        menuItem("Edit top bar") {
+            info("Top bar", "Top bar editing is not available in this build.")
+        }
+        menu.addView(Switch(this).apply {
+            text = "Spoken replies • Replies play aloud"; setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("voice_replies", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("voice_replies", checked).apply() }
+        })
         content.addView(sectionTitle("YOUR IDENTITY"))
         val name = field("What should I call you?", prefs.getString("name", "Mikey") ?: "")
         content.addView(name)
