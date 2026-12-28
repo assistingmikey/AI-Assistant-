@@ -116,42 +116,69 @@ class MainActivity : ComponentActivity() {
 
     private fun showHome() {
         activeTab = "home"; page.removeAllViews()
-        page.addView(header("Home", ""))
-        val scroll = ScrollView(this)
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(TextView(this).apply {
+        val clock = TextView(this).apply {
             text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-            textSize = 48f; setTextColor(Color.WHITE)
-        })
-        body.addView(label(java.text.SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED))
-        val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        widgetContainer = widgets
-        restoreWidgets(widgets)
-        body.addView(widgets)
-        val grid = GridLayout(this).apply { columnCount = 4 }
-        listOf("Apps" to "▦", "Customize" to "◈", "Settings" to "⚙", "Widgets" to "+").forEach { item ->
-            grid.addView(TextView(this).apply {
-                text = item.second + "\n" + item.first; gravity = Gravity.CENTER; textSize = 15f
-                setTextColor(Color.WHITE); setPadding(dp(4), dp(16), dp(4), dp(16))
-                setOnClickListener { when(item.first) {
-                    "Apps" -> showApps(); "Customize" -> showCustomize()
-                    "Widgets" -> pickWidget(); else -> showSettings()
-                } }
-            }, GridLayout.LayoutParams().apply { width = 0; columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f) })
+            textSize = 48f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
         }
-        body.addView(grid)
-        scroll.addView(body)
-        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(clock)
+        page.addView(label(java.text.SimpleDateFormat("EEE · dd MMM", Locale.getDefault()).format(java.util.Date()).uppercase(), 13, CYAN))
+        page.addView(actionButton("Ask or search anything") { showWebWorkspace() })
+        val orbit = OrbitView(this)
+        page.addView(orbit, LinearLayout.LayoutParams(-1, 0, 1f))
         val heart = FrameLayout(this).apply {
             contentDescription = "Open AI workspace"
             setOnClickListener { showWebWorkspace() }
         }
         heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
-        heart.addView(TextView(this).apply {
-            text = "⚚"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-        }, FrameLayout.LayoutParams(-1, -1))
         page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 94))))
         page.addView(navBar())
+    }
+
+    private inner class OrbitView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val apps = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
+        ).filter { it.activityInfo.packageName != packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString() }.take(8)
+        private val icons = apps.map { it.loadIcon(packageManager) }
+        private val points = mutableListOf<Pair<Float, Float>>()
+        private val palette = intArrayOf(CYAN, Color.MAGENTA, Color.rgb(255,170,65), Color.rgb(125,100,255))
+        private var phase = 0f
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0 || h <= 0) return
+            val cx = w / 2; val cy = h * .58f
+            val rx = w * .40f; val ry = h * .34f
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1).toFloat()
+            paint.color = Color.argb(100, 100, 160, 255)
+            c.drawOval(cx-rx, cy-ry, cx+rx, cy+ry, paint)
+            c.drawOval(cx-rx*.66f, cy-ry*.66f, cx+rx*.66f, cy+ry*.66f, paint)
+            points.clear()
+            apps.forEachIndexed { i, _ ->
+                val angle = -Math.PI / 2 + i * 2 * Math.PI / apps.size
+                val x = cx + rx * kotlin.math.cos(angle).toFloat()
+                val y = cy + ry * kotlin.math.sin(angle).toFloat()
+                points.add(x to y)
+                val radius = minOf(dp(25).toFloat(), w * .085f)
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x,y,radius,paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
+                paint.color = palette[i % palette.size]; c.drawCircle(x,y,radius,paint)
+                val d = icons[i]; val size = (radius * .95f).toInt()
+                d.setBounds((x-size/2).toInt(), (y-size/2).toInt(), (x+size/2).toInt(), (y+size/2).toInt()); d.draw(c)
+            }
+        }
+        override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+            if (e.action == android.view.MotionEvent.ACTION_UP) {
+                val i = points.indexOfFirst { kotlin.math.hypot((it.first-e.x).toDouble(), (it.second-e.y).toDouble()) < dp(32) }
+                if (i >= 0) packageManager.getLaunchIntentForPackage(apps[i].activityInfo.packageName)?.let { startActivity(it) }
+                performClick()
+            }
+            return true
+        }
+        override fun performClick(): Boolean { super.performClick(); return true }
     }
 
     private fun showWebWorkspace() {
