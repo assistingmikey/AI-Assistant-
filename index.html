@@ -757,7 +757,7 @@ function listen() {
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
  if (!SpeechRecognition) {
-  thinking.textContent = "Speech recognition isn't supported. Try Chrome.";
+  thinking.textContent = "Voice input is unavailable here. Open Neelm in Chrome and allow microphone access.";
   return;
  }
 
@@ -774,12 +774,12 @@ function listen() {
 
  recognition.onstart = () => {
   thinking.textContent = "Listening...";
-  sendButton.textContent="⏹";
+  sendButton.dataset.mode="listening"; sendButton.textContent="⏹";
  };
 
  recognition.onresult = e => {
   msg.value = e.results[0][0].transcript;
-  send();
+  updateBar(); send();
  };
 
  recognition.onerror = e => {
@@ -788,13 +788,13 @@ function listen() {
 
  recognition.onend = () => {
   recognition = null;
-  updateBar();
+  sendButton.dataset.mode=""; updateBar();
   if (thinking.textContent === "Listening...") {
    thinking.textContent = "";
   }
  };
 
- recognition.start();
+ try { recognition.start(); } catch(e) { recognition=null; thinking.textContent="Could not start microphone: "+e.message; sendButton.dataset.mode=""; updateBar(); }
 }
 
 function clearChat() {
@@ -819,10 +819,14 @@ const sendButton=document.getElementById("send");
 function updateBar(){
  const typing=!!msg.value.trim();
  bar.classList.toggle("typing",typing);
+ if(sendButton.dataset.mode===(typing?"send":"voice"))return;
+ sendButton.dataset.mode=typing?"send":"voice";
  sendButton.innerHTML=typing?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B0D14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>':'<span style="font-size:28px;line-height:1;color:#0B0D14">⚚︎</span>';
  sendButton.setAttribute("aria-label",typing?"Send message":"Voice input");
 }
-msg.addEventListener("input",updateBar);
+["input","keyup","change","compositionend","focus"].forEach(event=>msg.addEventListener(event,updateBar));
+window.addEventListener("pageshow",updateBar);
+setInterval(updateBar,250);
 sendButton.onclick=()=>{if(msg.value.trim())send();else listen();};
 updateBar();
 const attach=document.getElementById("attachMenu");
