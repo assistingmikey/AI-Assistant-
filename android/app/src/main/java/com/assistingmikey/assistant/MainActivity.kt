@@ -494,11 +494,13 @@ class MainActivity : ComponentActivity() {
             return "Back to your home screen."
         }
         if (lower in listOf("volume up", "increase volume")) {
-            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+            VolumeBar.show(this)
             return "Media volume increased."
         }
         if (lower in listOf("volume down", "decrease volume")) {
-            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+            VolumeBar.show(this)
             return "Media volume decreased."
         }
         if (lower == "stop listening") {
@@ -703,8 +705,24 @@ class MainActivity : ComponentActivity() {
         })
         content.addView(actionButton("Add Android widget") { pickWidget() })
         content.addView(actionButton("Open app drawer") { showApps() })
+        content.addView(sectionTitle("VOLUME BAR"))
+        sliderSetting("Volume bar thickness", "volume_width", 28, 72, 44)
+        fun choice(key: String, names: List<String>) {
+            content.addView(Spinner(this).apply {
+                adapter = darkAdapter(names)
+                setSelection(prefs.getInt(key, 0).coerceIn(0, names.lastIndex))
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p: AdapterView<*>?, v: View?, position: Int, id: Long) {
+                        prefs.edit().putInt(key, position).apply()
+                    }
+                    override fun onNothingSelected(p: AdapterView<*>?) {}
+                }
+            })
+        }
+        choice("volume_color", listOf("Teal", "Purple", "Pink", "White"))
+        choice("volume_side", listOf("Right side", "Left side"))
+        content.addView(actionButton("Preview glass volume bar") { VolumeBar.show(this) })
         content.addView(sectionTitle("SYSTEM CONTROLS"))
-        content.addView(actionButton("Custom media volume") { showVolumeControl() })
         content.addView(actionButton("Display and lock-screen settings") { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) })
         content.addView(actionButton("Set as default home app") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) })
         content.addView(label("Android's secure lock screen cannot be replaced by a third-party launcher. System settings remain under your control.", 11, MUTED))
@@ -892,7 +910,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); try { widgetHost.startListening() } catch (_: Exception) {} }
-    override fun onStop() { try { widgetHost.stopListening() } catch (_: Exception) {}; super.onStop() }
+    override fun onStop() { VolumeBar.dismiss(); try { widgetHost.stopListening() } catch (_: Exception) {}; super.onStop() }
     override fun onDestroy() {
         try { unregisterReceiver(voiceEvents) } catch (_: Exception) {}
         speech?.destroy(); tts?.stop(); tts?.shutdown(); super.onDestroy()
@@ -900,8 +918,8 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-                AudioManager.FLAG_SHOW_UI)
+                if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
+            VolumeBar.show(this)
             return true
         }
         return super.onKeyDown(keyCode, event)
