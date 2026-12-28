@@ -47,7 +47,17 @@ class MainActivity : ComponentActivity() {
     }
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startWakeService()
-        else Toast.makeText(this, "Microphone permission is required", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(this, "Microphone permission was not granted", Toast.LENGTH_SHORT).show()
+        refreshPermissionPanel()
+    }
+    private val generalPermissions = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { refreshPermissionPanel() }
+
+    private fun refreshPermissionPanel() {
+        if (::webView.isInitialized) webView.post {
+            webView.evaluateJavascript("if(typeof refreshNeelmAccess==='function')refreshNeelmAccess();", null)
+        }
     }
     private fun startWakeService() {
         val intent = Intent(this, WakeService::class.java)
@@ -160,6 +170,52 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class AndroidBridge {
+        @JavascriptInterface
+        fun getPermissionStatus(): String {
+            val mic = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val notifications = android.os.Build.VERSION.SDK_INT < 33 ||
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            return org.json.JSONObject()
+                .put("microphone", mic)
+                .put("location", fine || coarse)
+                .put("notifications", notifications)
+                .put("media", hasMusicNotificationAccess())
+                .toString()
+        }
+
+        @JavascriptInterface
+        fun requestPermission(kind: String) {
+            runOnUiThread {
+                when (kind) {
+                    "microphone" -> {
+                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                            startWakeService()
+                        } else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                    "location" -> {
+                        val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val coarse = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (!fine && !coarse) generalPermissions.launch(arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        ))
+                    }
+                    "notifications" -> {
+                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                            generalPermissions.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                        } else Toast.makeText(this@MainActivity, "Notifications are already allowed", Toast.LENGTH_SHORT).show()
+                    }
+                    "media" -> {
+                        if (hasMusicNotificationAccess()) openBitChord()
+                        else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    }
+                }
+            }
+        }
+
         @JavascriptInterface
         fun enableBackgroundListening() {
             runOnUiThread {
