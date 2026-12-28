@@ -89,7 +89,15 @@ class NeelmAccessibilityService : AccessibilityService() {
             if (value.length > 2000) return false
             val root = service.instagramRoot() ?: return false
             val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
-            if (!focused.isEditable) return false
+            if (!focused.isEditable || focused.isPassword) return false
+
+            // Only populate a clearly identified message/reply composer. Do not type into
+            // Instagram search, captions, comments, login fields or arbitrary focused inputs.
+            val fieldHint = focused.hintText?.toString().orEmpty()
+            val fieldDescription = focused.contentDescription?.toString().orEmpty()
+            val fieldLabel = "$fieldHint $fieldDescription".lowercase(Locale.ROOT)
+            if ("message" !in fieldLabel && "reply" !in fieldLabel) return false
+
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
