@@ -146,9 +146,9 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Open AI workspace"
             setOnClickListener { showWebWorkspace() }
         }
-        heart.addView(LivingLightformView(this), FrameLayout.LayoutParams(-1, -1))
+        heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
         heart.addView(TextView(this).apply {
-            text = "⚚"; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            text = "⚚"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
         }, FrameLayout.LayoutParams(-1, -1))
         page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 94))))
         page.addView(navBar())
@@ -654,6 +654,34 @@ class MainActivity : ComponentActivity() {
         }
         return super.onKeyDown(keyCode, event)
     }
+    private inner class HeartCoreView(context: Context) : View(context) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val heart = Path()
+        private var phase = 0f
+        override fun onDraw(canvas: Canvas) {
+            val cx = width / 2f; val cy = height / 2f
+            val r = minOf(height * .39f, width * .20f)
+            val pulse = 1f + .035f * kotlin.math.sin(phase.toDouble()).toFloat()
+            canvas.save(); canvas.translate(cx, cy); canvas.scale(pulse, pulse)
+            heart.reset()
+            heart.moveTo(0f, r * .78f)
+            heart.cubicTo(-r * .35f, r * .48f, -r, r * .05f, -r, -r * .35f)
+            heart.cubicTo(-r, -r * .95f, -r * .35f, -r * 1.05f, 0f, -r * .53f)
+            heart.cubicTo(r * .35f, -r * 1.05f, r, -r * .95f, r, -r * .35f)
+            heart.cubicTo(r, r * .05f, r * .35f, r * .48f, 0f, r * .78f)
+            heart.close()
+            p.style = Paint.Style.STROKE
+            p.color = Color.argb(50, 76, 175, 255); p.strokeWidth = dp(9).toFloat()
+            canvas.drawPath(heart, p)
+            p.color = Color.argb(200, 100, 220, 255); p.strokeWidth = dp(2).toFloat()
+            canvas.drawPath(heart, p)
+            p.style = Paint.Style.FILL
+            p.color = Color.argb(90, 32, 100, 190)
+            canvas.drawPath(heart, p)
+            canvas.restore(); phase += .07f; postInvalidateDelayed(32)
+        }
+    }
+
     private inner class LivingLightformView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
         private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
