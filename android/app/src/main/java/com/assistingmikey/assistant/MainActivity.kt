@@ -299,12 +299,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showLauncherMenu() {
-        val menu = android.app.AlertDialog.Builder(this)
-            .setTitle("Launcher")
-            .setItems(arrayOf("All apps", "Customize", "Settings")) { _, which ->
-                when (which) { 0 -> showApps(); 1 -> showCustomize(); 2 -> showSettings() }
-            }.create()
-        menu.show()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            Glass.card(this, radius = 24, pad = 18)
+        }
+        panel.addView(label("Launcher", 22, Color.WHITE).apply {
+            setPadding(0, 0, 0, dp(12))
+        })
+        val dialog = android.app.Dialog(this)
+        listOf("All apps" to { showApps() }, "Customize" to { showCustomize() },
+            "Settings" to { showSettings() }).forEach { (title, action) ->
+            panel.addView(actionButton(title) { dialog.dismiss(); action() })
+        }
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * .86f).toInt(), -2)
     }
 
     private inner class ParticleEntryView(context: Context) : View(context) {
@@ -580,7 +590,7 @@ class MainActivity : ComponentActivity() {
         content.addView(gridToggle)
         fun sliderSetting(title: String, key: String, min: Int, max: Int, default: Int) {
             val value = label("", 12, MUTED).apply { setPadding(0, dp(12), 0, dp(2)) }
-            fun update(n: Int) { value.text = "$" + "title  •  " + n }
+            fun update(n: Int) { value.text = title + "  •  " + n }
             val initial = prefs.getInt(key, default).coerceIn(min, max)
             update(initial)
             content.addView(value)
@@ -647,7 +657,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navBar(): View {
-        return textButton("‹  Home", 14) { showHome() }.apply {
+        return textButton("‹  Home", 14) { buildShell(); showHome() }.apply {
             contentDescription = "Return to home"
         }
     }
