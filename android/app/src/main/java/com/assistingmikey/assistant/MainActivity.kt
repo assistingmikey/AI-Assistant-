@@ -65,8 +65,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(5, 9, 18)
-        window.navigationBarColor = Color.rgb(5, 9, 18)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) tts?.language = Locale("en", "IN")
@@ -96,7 +102,11 @@ class MainActivity : ComponentActivity() {
         }, FrameLayout.LayoutParams(-1, -1))
         page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(10))
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setOnApplyWindowInsetsListener { v, insets ->
+                v.setPadding(dp(14), dp(8) + insets.systemWindowInsetTop, dp(14), dp(8) + insets.systemWindowInsetBottom)
+                insets
+            }
         }
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
@@ -106,7 +116,7 @@ class MainActivity : ComponentActivity() {
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12)) }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(TextView(this).apply {
-            text = title; textSize = 28f; typeface = Typeface.create("sans-serif-light", 0); setTextColor(Color.WHITE)
+            text = title; textSize = 28f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(textButton("⚙", 22) { showSettings() })
         wrap.addView(row)
@@ -116,7 +126,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showHome() {
         activeTab = "home"; page.removeAllViews()
-        page.setPadding(dp(18), dp(12), dp(18), dp(8))
+        page.requestApplyInsets()
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(label("YOUR SPACE", 11, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(textButton("⋮", 24) { showLauncherMenu() })
@@ -133,7 +143,7 @@ class MainActivity : ComponentActivity() {
             textSize = prefs.getInt("clock_size", 96).toFloat()
         })
         clockCard.addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED).apply { gravity = Gravity.CENTER })
-        page.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        page.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         widgetContainer = widgets
         restoreWidgets(widgets)
@@ -148,9 +158,7 @@ class MainActivity : ComponentActivity() {
             .filter { it.activityInfo.packageName != packageName }.distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }.take(3)
         apps.forEach { info ->
-            val item = ImageView(this).apply {
-                setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(9), dp(9), dp(9), dp(9))
+            val item = glassIcon(info.loadIcon(packageManager)).apply {
                 contentDescription = info.loadLabel(packageManager).toString()
                 setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
             }
@@ -276,7 +284,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun exitWorkspace() {
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         buildShell()
         showHome()
     }
@@ -484,7 +493,7 @@ class MainActivity : ComponentActivity() {
         page.addView(header("All apps", "SEARCH AND OPEN INSTALLED APPS"))
         val search = EditText(this).apply {
             hint = "Search apps"; setHintTextColor(MUTED); setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(20, 31, 49), 16); setPadding(dp(14), dp(10), dp(14), dp(10)); setText(filter)
+            Glass.card(this, radius = 16, pad = 12); setText(filter)
         }
         page.addView(search)
         val scroll = ScrollView(this); val grid = GridLayout(this).apply {
@@ -504,8 +513,8 @@ class MainActivity : ComponentActivity() {
                     setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
                 }
                 val iconSize = prefs.getInt("app_icon_size", 42).coerceIn(32, 72)
-                item.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER },
-                    LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)))
+                item.addView(glassIcon(info.loadIcon(packageManager)),
+                    LinearLayout.LayoutParams(dp(iconSize + 12), dp(iconSize + 12)))
                 item.addView(TextView(this).apply {
                     text = info.loadLabel(packageManager).toString(); textSize = 11f; gravity = Gravity.CENTER; maxLines = 2; setTextColor(Color.WHITE)
                 })
@@ -777,6 +786,12 @@ class MainActivity : ComponentActivity() {
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         setOnClickListener { action() }
     }
+    private fun glassIcon(icon: android.graphics.drawable.Drawable): ImageView = ImageView(this).apply {
+        setImageDrawable(icon)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        Glass.card(this, radius = 16, pad = 7)
+    }
+
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), Color.argb(55, 120, 190, 220))
     }
