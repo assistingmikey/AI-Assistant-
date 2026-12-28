@@ -670,8 +670,8 @@ class MainActivity : ComponentActivity() {
                 for (step in 0..80) {
                     val x = w * (.12f + step / 80f * .76f)
                     val t = step / 80f * (Math.PI.toFloat() * 2f)
-                    val wave = kotlin.math.sin(t + phase + ribbon * 1.18f) * (h * (.12f + ribbon * .012f))
-                    val bend = kotlin.math.cos(t * .55f + ribbon * 1.18f) * h * .10f
+                    val wave = kotlin.math.sin((t + phase + ribbon * 1.18f).toDouble()).toFloat() * (h * (.12f + ribbon * .012f))
+                    val bend = kotlin.math.cos((t * .55f + ribbon * 1.18f).toDouble()).toFloat() * h * .10f
                     val y = h * .5f + wave + bend
                     if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
