@@ -10,7 +10,7 @@ let settings = fs.readFileSync(settingsPath, "utf8");
 const importAnchor = 'import SetupCheck from "./SetupCheck";';
 if (!settings.includes('import FullAccess from "./FullAccess";')) {
   if (!settings.includes(importAnchor)) throw new Error("Full access patch: Settings import anchor changed.");
-  settings = settings.replace(importAnchor, importAnchor + '\\nimport FullAccess from "./FullAccess";');
+  settings = settings.replace(importAnchor, importAnchor + '\nimport FullAccess from "./FullAccess";');
 }
 
 const sectionAnchor = '["", ["voice", "keys", "models", "linked", "interface", "about", "doctor"]],';
