@@ -36,6 +36,8 @@ class HomeActivity : Activity() {
   private lateinit var clock: TextView
   private lateinit var date: TextView
   private lateinit var search: EditText
+  private lateinit var speechOverlay: TextView
+  private lateinit var lightform: LivingLightformView
   private var apps: List<LaunchableApp> = emptyList()
 
   private data class LaunchableApp(val label: String, val packageName: String)
@@ -58,7 +60,33 @@ class HomeActivity : Activity() {
       android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
     apps = loadApps()
     buildHome()
+    handleAssistantIntent(intent)
     handler.post(clockTick)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    handleAssistantIntent(intent)
+  }
+
+  private fun handleAssistantIntent(intent: Intent?) {
+    val state = intent?.getStringExtra("assistant_state") ?: return
+    val message = intent.getStringExtra("assistant_text").orEmpty()
+    setAssistantState(state, message)
+  }
+
+  private fun setAssistantState(rawState: String, message: String = "") {
+    val state = when (rawState.lowercase(Locale.ROOT)) {
+      "listening" -> LivingLightformView.State.LISTENING
+      "thinking" -> LivingLightformView.State.THINKING
+      "speaking" -> LivingLightformView.State.SPEAKING
+      else -> LivingLightformView.State.IDLE
+    }
+    lightform.state = state
+    speechOverlay.text = message
+    speechOverlay.visibility = if (state == LivingLightformView.State.SPEAKING && message.isNotBlank()) View.VISIBLE else View.GONE
+    lightform.invalidate()
   }
 
   override fun onDestroy() {
@@ -299,7 +327,7 @@ class HomeActivity : Activity() {
       val cy = height / 2f
       val scale = (height.coerceAtMost(width) * 0.37f)
       phase += 0.018f
-      val breathe = 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f
+      val breathe = when (state) {\n        State.IDLE -> 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f\n        State.LISTENING -> 1f + kotlin.math.sin((phase * 2.8f).toDouble()).toFloat() * 0.075f\n        State.THINKING -> 1f + kotlin.math.sin((phase * 1.5f).toDouble()).toFloat() * 0.045f\n        State.SPEAKING -> 1f + kotlin.math.sin((phase * 4.2f).toDouble()).toFloat() * 0.095f\n      }
 
       // A soft pool of light behind the form.
       glow.shader = android.graphics.RadialGradient(
@@ -324,7 +352,7 @@ class HomeActivity : Activity() {
           cubicTo(cx - w * 0.98f, cy + h * 0.16f, cx - w * 0.2f, cy - h * 0.34f, cx + w * 0.48f, cy - h * 0.22f)
         }
         ribbon.strokeWidth = dp(if (i == 0) 2 else 1).toFloat() + (i * 0.22f)
-        ribbon.alpha = 150 + i * 24
+        ribbon.alpha = (if (state == State.SPEAKING) 205 else if (state == State.LISTENING) 190 else 150) + i * 12
         ribbon.shader = SweepGradient(
           cx, cy,
           intArrayOf(
@@ -341,11 +369,11 @@ class HomeActivity : Activity() {
 
       // Tiny light fragments orbit the ribbons, keeping the centre visually open.
       for (i in 0..6) {
-        val angle = phase * (0.45f + i * 0.035f) + i * (Math.PI.toFloat() * 2f / 7f)
+        val angle = phase * (if (state == State.THINKING) 0.9f else 0.45f + i * 0.035f) + i * (Math.PI.toFloat() * 2f / fragmentCount)
         val radius = scale * (0.82f + 0.08f * kotlin.math.sin((phase * 1.7f + i).toDouble()).toFloat())
         val x = cx + kotlin.math.cos(angle.toDouble()).toFloat() * radius
         val y = cy + kotlin.math.sin(angle.toDouble()).toFloat() * radius * 0.52f
-        fill.color = if (i % 2 == 0) Color.rgb(128, 224, 255) else Color.rgb(191, 157, 255)
+        fill.color = if (state == State.LISTENING) Color.rgb(111, 245, 220) else if (state == State.SPEAKING) Color.rgb(226, 190, 255) else if (i % 2 == 0) Color.rgb(128, 224, 255) else Color.rgb(191, 157, 255)
         fill.alpha = 170
         canvas.drawCircle(x, y, dp(if (i % 3 == 0) 2 else 1).toFloat(), fill)
       }
