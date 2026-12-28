@@ -178,10 +178,10 @@ class MainActivity : ComponentActivity() {
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (activeTab == "home") {
             when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY }
+                android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY; onOrbit = false }
                 android.view.MotionEvent.ACTION_UP -> {
                     val dx = ev.rawX - swipeX; val dy = ev.rawY - swipeY
-                    if (dy < -dp(70) && kotlin.math.abs(dx) < -dy * .65f) {
+                    if (!onOrbit && dy < -dp(70) && kotlin.math.abs(dx) < -dy * .65f) {
                         val cancel = android.view.MotionEvent.obtain(ev)
                         cancel.action = android.view.MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(cancel); cancel.recycle()
@@ -193,6 +193,7 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    private var onOrbit = false
     private var swipeX = 0f
     private var swipeY = 0f
 
@@ -202,46 +203,101 @@ class MainActivity : ComponentActivity() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
         ).filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString() }.take(prefs.getInt("orbit_count", 6).coerceIn(3, 8))
+            .sortedBy { it.loadLabel(packageManager).toString() }
+            .take(prefs.getInt("orbit_count", 6).coerceIn(3, 8))
         private val icons = apps.map { it.loadIcon(packageManager) }
         private val points = mutableListOf<Pair<Float, Float>>()
-        
-        private var phase = 0f
+        private val idle = 0.15f
+        private var angle = 0f
+        private var speed = idle
+        private var lastFrame = 0L
+        private var dragging = false
+        private var moved = false
+        private var downX = 0f
+        private var downY = 0f
+        private var lastTouch = 0f
+        private var lastTime = 0L
+
+        private fun rx() = (width * (prefs.getInt("orbit_width", 40) / 100f)).coerceAtLeast(1f)
+        private fun iconRadius() = minOf(dp(prefs.getInt("orbit_size", 25)).toFloat(), width * .10f, height * .13f)
+        private fun ry() = minOf(height * .34f, (height / 2 - iconRadius() - dp(4)).coerceAtLeast(1f))
+        private fun touchAngle(x: Float, y: Float) =
+            kotlin.math.atan2((y - height / 2f) / ry(), (x - width / 2f) / rx())
+
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             if (w <= 0 || h <= 0) return
-            val cx = w / 2; val cy = h * .50f
+            val now = android.os.SystemClock.uptimeMillis()
+            val dt = if (lastFrame == 0L) 0f else ((now - lastFrame) / 1000f).coerceAtMost(.05f)
+            lastFrame = now
+            if (!dragging) {
+                angle += speed * dt
+                val rest = if (speed < 0) -idle else idle
+                speed = rest + (speed - rest) * kotlin.math.exp(-1.2f * dt)
+            }
+            val cx = w / 2; val cy = h / 2
             if (prefs.getBoolean("grid_visible", true)) {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f
                 paint.color = Color.argb(55, 105, 100, 220)
                 for (i in -8..8) c.drawLine(cx + i * w / 12f, h * .70f, cx + i * w / 5f, h, paint)
                 for (i in 0..7) { val y = h * (.70f + i * .30f / 7f); c.drawLine(0f, y, w, y, paint) }
             }
-            val radius = minOf(dp(prefs.getInt("orbit_size", 25)).toFloat(), w * .10f, h * .13f)
-            val rx = w * (prefs.getInt("orbit_width", 40) / 100f); val ry = minOf(h * .34f, (h / 2 - radius - dp(4)).coerceAtLeast(0f))
+            val radius = iconRadius(); val rx = rx(); val ry = ry()
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1).toFloat()
             paint.color = Polish.accent; paint.alpha = 100
-            c.drawOval(cx-rx, cy-ry, cx+rx, cy+ry, paint)
-            c.drawOval(cx-rx*.66f, cy-ry*.66f, cx+rx*.66f, cy+ry*.66f, paint)
+            c.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, paint)
+            c.drawOval(cx - rx * .66f, cy - ry * .66f, cx + rx * .66f, cy + ry * .66f, paint)
             points.clear()
-            apps.forEachIndexed { i, _ ->
-                val angle = -Math.PI / 2 + i * 2 * Math.PI / apps.size
-                val x = cx + rx * kotlin.math.cos(angle).toFloat()
-                val y = cy + ry * kotlin.math.sin(angle).toFloat()
+            apps.indices.forEach { i ->
+                val a = angle - (Math.PI / 2).toFloat() + i * (2 * Math.PI).toFloat() / apps.size
+                val x = cx + rx * kotlin.math.cos(a)
+                val y = cy + ry * kotlin.math.sin(a)
                 points.add(x to y)
                 paint.style = Paint.Style.FILL
-                paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x,y,radius,paint)
+                paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x, y, radius, paint)
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
-                paint.color = Polish.accent; c.drawCircle(x,y,radius,paint)
-                val d = icons[i]; val size = (radius * .95f).toInt()
-                d.setBounds((x-size/2).toInt(), (y-size/2).toInt(), (x+size/2).toInt(), (y+size/2).toInt()); d.draw(c)
+                paint.color = Polish.accent; c.drawCircle(x, y, radius, paint)
+                val size = (radius * .95f).toInt()
+                icons[i].setBounds((x - size / 2).toInt(), (y - size / 2).toInt(),
+                    (x + size / 2).toInt(), (y + size / 2).toInt())
+                icons[i].draw(c)
             }
+            postInvalidateOnAnimation()
         }
+
         override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
-            if (e.action == android.view.MotionEvent.ACTION_UP) {
-                val i = points.indexOfFirst { kotlin.math.hypot((it.first-e.x).toDouble(), (it.second-e.y).toDouble()) < dp(32) }
-                if (i >= 0) packageManager.getLaunchIntentForPackage(apps[i].activityInfo.packageName)?.let { startActivity(it) }
-                performClick()
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (width <= 0 || height <= 0) return false
+                    val d = kotlin.math.hypot((e.x - width / 2f) / rx(), (e.y - height / 2f) / ry())
+                    if (d < .45f || d > 1.5f) return false
+                    onOrbit = true; dragging = true; moved = false; speed = 0f
+                    downX = e.x; downY = e.y
+                    lastTouch = touchAngle(e.x, e.y); lastTime = e.eventTime
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.hypot(e.x - downX, e.y - downY) > dp(8)) moved = true
+                    val a = touchAngle(e.x, e.y)
+                    var delta = a - lastTouch
+                    if (delta > Math.PI) delta -= (2 * Math.PI).toFloat()
+                    if (delta < -Math.PI) delta += (2 * Math.PI).toFloat()
+                    val seconds = (e.eventTime - lastTime).coerceAtLeast(1L) / 1000f
+                    angle += delta
+                    speed = speed * .4f + (delta / seconds) * .6f
+                    lastTouch = a; lastTime = e.eventTime
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    dragging = false
+                    if (e.eventTime - lastTime > 100) speed = idle
+                    speed = speed.coerceIn(-12f, 12f)
+                    if (!moved) {
+                        speed = idle
+                        val i = points.indexOfFirst { kotlin.math.hypot(it.first - e.x, it.second - e.y) < iconRadius() + dp(6) }
+                        if (i >= 0) packageManager.getLaunchIntentForPackage(apps[i].activityInfo.packageName)?.let { startActivity(it) }
+                        performClick()
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> { dragging = false; speed = idle }
             }
             return true
         }
