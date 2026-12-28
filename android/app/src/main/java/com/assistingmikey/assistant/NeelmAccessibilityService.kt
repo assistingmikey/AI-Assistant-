@@ -30,10 +30,13 @@ class NeelmAccessibilityService : AccessibilityService() {
     private fun findNode(root: AccessibilityNodeInfo, target: String): AccessibilityNodeInfo? {
         val wanted = target.trim().lowercase(Locale.ROOT)
         if (wanted.isEmpty()) return null
-        val ownText = root.text?.toString().orEmpty().lowercase(Locale.ROOT)
-        val ownDescription = root.contentDescription?.toString().orEmpty().lowercase(Locale.ROOT)
-        if (ownText == wanted || ownDescription == wanted ||
-            ownText.contains(wanted) || ownDescription.contains(wanted)) return root
+        if (!root.isVisibleToUser || !root.isEnabled) return null
+
+        val ownText = root.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val ownDescription = root.contentDescription?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        // Exact matching avoids tapping a different result that merely contains the requested name.
+        if (ownText == wanted || ownDescription == wanted) return root
+
         for (i in 0 until root.childCount) {
             val child = root.getChild(i) ?: continue
             val found = findNode(child, wanted)
@@ -43,9 +46,16 @@ class NeelmAccessibilityService : AccessibilityService() {
     }
 
     private fun clickNode(node: AccessibilityNodeInfo): Boolean {
-        if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-        val parent = node.parent ?: return false
-        return clickNode(parent)
+        var current: AccessibilityNodeInfo? = node
+        // Only climb a few levels to a real clickable control; never click the whole screen/root.
+        repeat(5) {
+            val candidate = current ?: return false
+            if (candidate.isVisibleToUser && candidate.isEnabled && candidate.isClickable) {
+                return candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            current = candidate.parent
+        }
+        return false
     }
 
     companion object {
@@ -66,8 +76,9 @@ class NeelmAccessibilityService : AccessibilityService() {
             val service = instance ?: return false
             val safeLabel = label.trim()
             if (safeLabel.isEmpty() || safeLabel.length > 80) return false
-            val blocked = setOf("send", "share", "post", "delete", "call", "video call", "follow")
-            if (safeLabel.lowercase(Locale.ROOT) in blocked) return false
+            val normalizedLabel = safeLabel.lowercase(Locale.ROOT)
+            val blockedActions = setOf("send", "share", "post", "delete", "call", "video call", "follow")
+            if (blockedActions.any { action -> normalizedLabel == action || normalizedLabel.contains(action) }) return false
             val root = service.instagramRoot() ?: return false
             val node = service.findNode(root, safeLabel) ?: return false
             return service.clickNode(node)
