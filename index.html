@@ -654,13 +654,14 @@ function connectBitChord(){
 function musicAction(action){
  if(!window.AndroidAssistant || typeof AndroidAssistant.musicAction!=="function"){
   document.getElementById("musicHint").textContent="Music controls need the Neelm Android app.";
-  return;
+  return false;
  }
  try{
   const ok=AndroidAssistant.musicAction(action);
   if(!ok) document.getElementById("musicHint").textContent="Open BitChord and start a track first.";
   setTimeout(refreshMusicWidget,350);
- }catch(e){document.getElementById("musicHint").textContent="Couldn't control BitChord.";}
+  return ok;
+ }catch(e){document.getElementById("musicHint").textContent="Couldn't control BitChord.";return false;}
 }
 function refreshMusicWidget(){
  const track=document.getElementById("musicTrack");
@@ -712,7 +713,7 @@ async function send() {
 
    // BITCHORD VOICE CONTROLS
   if (/^(pause|stop) (the )?music$/.test(command)) {
-   musicAction("pause"); reply("Pausing the music."); return;
+   reply(musicAction("pause")?"Pausing the music.":"I can't reach BitChord yet. Open it and start a track first."); return;
   }
   if (/^(play|resume|start) (the )?music$/.test(command)) {
    if(window.AndroidAssistant && AndroidAssistant.musicAction("play")) reply("Resuming the music.");
@@ -720,10 +721,10 @@ async function send() {
    return;
   }
   if (/^(next|skip|next song|next track)$/.test(command)) {
-   musicAction("next"); reply("Skipping to the next track."); return;
+   reply(musicAction("next")?"Skipping to the next track.":"I can't reach BitChord yet. Start a track first."); return;
   }
   if (/^(previous|previous song|previous track|go back)$/.test(command)) {
-   musicAction("previous"); reply("Going to the previous track."); return;
+   reply(musicAction("previous")?"Going to the previous track.":"I can't reach BitChord yet. Start a track first."); return;
   }
   if (command==="what's playing" || command==="what is playing" || command==="current song") {
    try {
