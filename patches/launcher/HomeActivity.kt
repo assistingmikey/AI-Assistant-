@@ -3,6 +3,12 @@ package com.jarvis.app
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.SweepGradient
+import android.view.View
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -101,17 +107,22 @@ class HomeActivity : Activity() {
     header.addView(date, matchWrap())
     root.addView(header, matchWrap())
 
-    val assistant = TextView(this).apply {
-      text = "⚚\n\nTalk to your assistant"
-      textSize = 17f
-      setTextColor(Color.WHITE)
+    val assistant = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
-      setPadding(dp(16), dp(18), dp(16), dp(18))
-      background = panel(28)
+      setPadding(dp(12), dp(8), dp(12), dp(14))
+      background = panel(30)
+      isClickable = true
+      isFocusable = true
+      contentDescription = "Activate assistant"
       setOnClickListener { openAssistant() }
     }
+    assistant.addView(LivingLightformView(this), LinearLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT, dp(142)
+    ))
+    assistant.addView(text("TAP TO AWAKEN", 11f, Color.rgb(193, 211, 239), true), matchWrap())
     root.addView(assistant, LinearLayout.LayoutParams(
-      ViewGroup.LayoutParams.MATCH_PARENT, dp(112)
+      ViewGroup.LayoutParams.MATCH_PARENT, dp(184)
     ).apply { bottomMargin = dp(18) })
 
     content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -261,6 +272,85 @@ class HomeActivity : Activity() {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     intent.putExtra("from_home_launcher", true)
     startActivity(intent)
+  }
+
+  /**
+   * An original animated lightform: folded, flowing ribbons rather than a generic orb.
+   * The animation is intentionally self-contained until live voice-state events are wired in.
+   */
+  private inner class LivingLightformView(context: android.content.Context) : View(context) {
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ribbon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      style = Paint.Style.STROKE
+      strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val bounds = RectF()
+    private var phase = 0f
+
+    init {
+      importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onDraw(canvas: Canvas) {
+      super.onDraw(canvas)
+      val cx = width / 2f
+      val cy = height / 2f
+      val scale = (height.coerceAtMost(width) * 0.37f)
+      phase += 0.018f
+      val breathe = 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f
+
+      // A soft pool of light behind the form.
+      glow.shader = android.graphics.RadialGradient(
+        cx, cy, scale * 1.28f,
+        intArrayOf(Color.argb(55, 55, 178, 255), Color.argb(18, 133, 91, 255), Color.TRANSPARENT),
+        null, android.graphics.Shader.TileMode.CLAMP
+      )
+      canvas.drawCircle(cx, cy, scale * 1.28f, glow)
+      glow.shader = null
+
+      // Four interwoven, asymmetrical ribbons create a shifting folded-light silhouette.
+      for (i in 0..3) {
+        val rotation = phase * (if (i % 2 == 0) 15f else -11f) + i * 90f
+        canvas.save()
+        canvas.rotate(rotation, cx, cy)
+        val w = scale * breathe * (0.88f + i * 0.045f)
+        val h = scale * (0.54f + (i % 2) * 0.12f)
+        val path = Path().apply {
+          moveTo(cx - w, cy + h * 0.12f)
+          cubicTo(cx - w * 0.92f, cy - h * 1.05f, cx + w * 0.18f, cy - h * 1.12f, cx + w * 0.82f, cy - h * 0.2f)
+          cubicTo(cx + w * 1.18f, cy + h * 0.48f, cx + w * 0.12f, cy + h * 1.12f, cx - w * 0.52f, cy + h * 0.54f)
+          cubicTo(cx - w * 0.98f, cy + h * 0.16f, cx - w * 0.2f, cy - h * 0.34f, cx + w * 0.48f, cy - h * 0.22f)
+        }
+        ribbon.strokeWidth = dp(if (i == 0) 2 else 1).toFloat() + (i * 0.22f)
+        ribbon.alpha = 150 + i * 24
+        ribbon.shader = SweepGradient(
+          cx, cy,
+          intArrayOf(
+            Color.rgb(105, 226, 255),
+            Color.rgb(116, 139, 255),
+            Color.rgb(210, 143, 255),
+            Color.rgb(105, 226, 255)
+          ), null
+        )
+        canvas.drawPath(path, ribbon)
+        canvas.restore()
+      }
+      ribbon.shader = null
+
+      // Tiny light fragments orbit the ribbons, keeping the centre visually open.
+      for (i in 0..6) {
+        val angle = phase * (0.45f + i * 0.035f) + i * (Math.PI.toFloat() * 2f / 7f)
+        val radius = scale * (0.82f + 0.08f * kotlin.math.sin((phase * 1.7f + i).toDouble()).toFloat())
+        val x = cx + kotlin.math.cos(angle.toDouble()).toFloat() * radius
+        val y = cy + kotlin.math.sin(angle.toDouble()).toFloat() * radius * 0.52f
+        fill.color = if (i % 2 == 0) Color.rgb(128, 224, 255) else Color.rgb(191, 157, 255)
+        fill.alpha = 170
+        canvas.drawCircle(x, y, dp(if (i % 3 == 0) 2 else 1).toFloat(), fill)
+      }
+      if (isShown) postInvalidateDelayed(32)
+    }
   }
 
   private fun matchWrap() = LinearLayout.LayoutParams(
