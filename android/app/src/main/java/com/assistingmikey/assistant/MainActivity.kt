@@ -181,6 +181,9 @@ class MainActivity : ComponentActivity() {
             val dock = LinearLayout(this).apply { gravity = Gravity.CENTER; Glass.card(this, radius = 32, pad = 6) }
             dockPackages().forEach { info ->
                 val item = glassIcon(customIcon(info)).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    val inset = ((48 - appSize(info)).coerceAtLeast(0) / 2)
+                    setPadding(dp(inset), dp(inset), dp(inset), dp(inset))
                     setOnLongClickListener { editApp(info) { showHome() }; true }
                     contentDescription = appLabel(info)
                     setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
@@ -440,7 +443,7 @@ class MainActivity : ComponentActivity() {
                 paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x, y, radius, paint)
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
                 paint.color = Polish.accent; c.drawCircle(x, y, radius, paint)
-                val size = (radius * .95f).toInt()
+                val size = minOf(radius * 1.65f, dp(appSize(apps[i])).toFloat()).toInt()
                 c.drawBitmap(icons[i], null, android.graphics.RectF(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f), iconPaint)
             }
             postInvalidateOnAnimation()
@@ -521,7 +524,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Return to launcher"
             setOnClickListener { exitWorkspace() }
         }
-        stage.addView(textButton("🎙", 20) { listenOnce { showAssistant(); sendPrompt(it) } }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
+        stage.addView(textButton("🎙", 20) { listenOnce { exitWorkspace(); showAssistant(); sendPrompt(it) } }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
         stage.addView(back, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.START).apply {
             topMargin = dp(12); leftMargin = dp(12)
         })
