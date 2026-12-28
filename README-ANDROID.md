@@ -19,7 +19,7 @@ GitHub Actions builds a debug APK on pushes to `main` and on pull requests that 
 ## Not yet complete
 
 - The current Android shell loads the hosted assistant web app; the larger Rust/Tauri assistant archive is not integrated into this repository.
-- Instagram does not yet have a verified end-to-end workflow for finding a named chat and preparing a message. No automatic message sending is supported.
+- Instagram chat preparation is limited: the exact contact row must already be visible in the Messages inbox; the app can open it and fill a clearly identified message/reply field. It does not search arbitrary profiles or press Send. Real-device verification is still required.
 - Full phone automation, calls, PC pairing and TV control are not complete in this Android wrapper.
 - Automated APK build success does not prove that permissions, wake-word reliability, background behaviour or accessibility controls work on every physical device. Real-device acceptance testing is still required.
 
