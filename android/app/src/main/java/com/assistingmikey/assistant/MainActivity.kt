@@ -484,8 +484,7 @@ class MainActivity : ComponentActivity() {
     private fun pickWidget() {
         pendingWidgetId = widgetHost.allocateAppWidgetId()
         startActivityForResult(Intent(AppWidgetManager.ACTION_APPWIDGET_PICK)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_HOST_ID, APP_WIDGET_HOST_ID), REQ_PICK_WIDGET)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, pendingWidgetId), REQ_PICK_WIDGET)
     }
     private fun restoreWidgets(container: LinearLayout) {
         prefs.getStringSet("widget_ids", emptySet()).orEmpty().forEach { raw ->
@@ -637,11 +636,6 @@ class MainActivity : ComponentActivity() {
         }
         return super.onKeyDown(keyCode, event)
     }
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toast("Microphone access granted.")
-    }
-
     private inner class LivingLightformView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
         private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -656,9 +650,9 @@ class MainActivity : ComponentActivity() {
                 path.reset()
                 for (step in 0..80) {
                     val x = w * (.12f + step / 80f * .76f)
-                    val t = step / 80f * Math.PI * 2
+                    val t = step / 80f * (Math.PI.toFloat() * 2f)
                     val wave = kotlin.math.sin(t + phase + ribbon * 1.18f) * (h * (.12f + ribbon * .012f))
-                    val bend = kotlin.math.cos(t * .55 + ribbon * 1.18f) * h * .10f
+                    val bend = kotlin.math.cos(t * .55f + ribbon * 1.18f) * h * .10f
                     val y = h * .5f + wave + bend
                     if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
