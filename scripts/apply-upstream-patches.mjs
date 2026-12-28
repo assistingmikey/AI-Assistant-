@@ -39,3 +39,31 @@ if (!settings.includes('id: "full-access"')) {
 
 fs.writeFileSync(settingsPath, settings);
 console.log("Applied Full access Settings patch.");
+const androidMain = path.resolve("upstream/jarvis/jarvis-studio-gui/src-tauri/gen/android/app/src/main");
+const launcherSource = path.join(androidMain, "java/com/jarvis/app/HomeActivity.kt");
+fs.mkdirSync(path.dirname(launcherSource), { recursive: true });
+fs.copyFileSync("patches/launcher/HomeActivity.kt", launcherSource);
+
+const manifestPath = path.join(androidMain, "AndroidManifest.xml");
+let manifest = fs.readFileSync(manifestPath, "utf8");
+const homeActivity = `        <activity
+            android:name=".HomeActivity"
+            android:label="Home"
+            android:exported="true"
+            android:theme="@style/Theme.jarvis_studio_gui">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+`;
+if (!manifest.includes('android:name=".HomeActivity"')) {
+  const providerAnchor = "        <provider";
+  if (!manifest.includes(providerAnchor)) throw new Error("Launcher patch: manifest provider anchor changed.");
+  manifest = manifest.replace(providerAnchor, homeActivity + providerAnchor);
+  fs.writeFileSync(manifestPath, manifest);
+}
+console.log("Applied native Android HOME launcher patch.");
+
