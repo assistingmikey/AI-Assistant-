@@ -231,14 +231,30 @@ header{background:transparent;border:0;backdrop-filter:none}
 @media(min-width:900px){.workspace>.panel,.workspace>.conversation{width:72%}}
 </style>
 <style>
-.musicWidget{display:flex;flex-direction:column;gap:8px}
-.musicTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.musicTop button{font-size:11px;padding:7px 10px}
-.musicControls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px}
-.musicControls button{min-width:42px;height:38px;padding:0 10px;background:#24385b;border:1px solid #7896c6;border-radius:12px}
-.musicControls #musicPlay{min-width:48px;background:linear-gradient(135deg,#79c8ff,#b17bff);color:#101422}
-#musicTrack{color:#edf5ff;font-size:13px;font-weight:bold;overflow-wrap:anywhere}
-#musicArtist{font-size:11px}
+/* BitChord player — compact adaptation of the supplied Neelm music concept */
+.musicWidget{display:flex;flex-direction:column;gap:10px;padding:16px!important;border:1px solid #ffffff2c!important;border-radius:24px!important;background:linear-gradient(145deg,#ffffff12,#070b17a8)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 #ffffff25,0 16px 34px #0005!important}
+.musicTop{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ffffffb8;font-size:12px;letter-spacing:.04em}
+.musicTop strong{font-weight:600}
+.musicTop button{font-size:11px;padding:7px 10px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff30;box-shadow:none}
+.musicHero{display:grid;grid-template-columns:minmax(88px,38%) minmax(0,1fr);gap:13px;align-items:center}
+#musicArt{width:100%;aspect-ratio:1;border-radius:17px;border:1px solid #ffffff25;background:radial-gradient(circle at 28% 22%,#a8caff,#5269a8 35%,#171c38 72%,#080b16);box-shadow:0 9px 22px #0006;overflow:hidden;background-position:center;background-size:cover}
+.musicMeta{min-width:0}
+#musicTrack{color:#f6f7ff;font-size:clamp(14px,2vw,18px);font-weight:700;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#musicArtist{font-size:12px;color:#ffffff8c;margin-top:5px;overflow-wrap:anywhere}
+.musicWave{display:flex;align-items:center;gap:3px;height:30px;cursor:default;opacity:.9}
+.musicWave i{flex:1;min-width:1px;border-radius:3px;background:#ffffff32;height:30%}
+.musicWave i.on{background:#e7edff}
+.musicTimes{display:flex;justify-content:space-between;color:#ffffff70;font-size:10px;font-variant-numeric:tabular-nums}
+.musicControls{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px}
+.musicControls button{min-width:30px;height:38px;padding:0 5px;background:transparent;border:0;box-shadow:none;color:#f3f4ff;font-size:19px}
+.musicControls button:disabled{opacity:.28}
+.musicControls #musicPlay{min-width:48px;width:48px;height:48px;border-radius:50%;background:#f3f4ff;color:#111522;font-size:22px;box-shadow:0 5px 18px #ffffff24}
+.musicVolume{display:flex;align-items:center;gap:8px;color:#ffffff80;font-size:12px}
+.musicVolume input{width:100%;min-width:0;accent-color:#f3f4ff}
+.musicQueueHead{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#ffffffa8;font-size:11px}
+.musicQueue{min-height:38px;display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #ffffff1c;border-radius:15px;background:#ffffff08;color:#ffffff70;font-size:11px;line-height:1.4}
+#musicHint{font-size:10px;color:#ffffff68;line-height:1.4}
+@media(max-width:760px){.musicWidget{padding:13px!important}.musicHero{grid-template-columns:104px minmax(0,1fr)}}
 </style>
 <style>
 #avatarStage{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
@@ -323,16 +339,25 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  </div>
 
  </section>
- <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget musicWidget">
-  <div class="musicTop"><strong>♫ BitChord</strong><button id="musicConnect" type="button" onclick="connectBitChord()">Connect</button></div>
-  <div id="musicTrack" class="muted">Connect BitChord to Neelm</div>
-  <div id="musicArtist" class="muted"></div>
-  <div class="musicControls">
-   <button type="button" aria-label="Previous track" onclick="musicAction('previous')">⏮</button>
-   <button type="button" aria-label="Play or pause" id="musicPlay" onclick="musicAction('toggle')">▶</button>
-   <button type="button" aria-label="Next track" onclick="musicAction('next')">⏭</button>
+ <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget musicWidget" id="bitChordWidget">
+  <div class="musicTop"><strong>Now playing ♡</strong><button id="musicConnect" type="button" onclick="connectBitChord()">Connect</button></div>
+  <div class="musicHero">
+   <div id="musicArt" aria-label="Album artwork"></div>
+   <div class="musicMeta"><div id="musicTrack">No songs yet</div><div id="musicArtist">Connect BitChord to Neelm</div></div>
   </div>
-  <div id="musicHint" class="muted">Android app connection required</div>
+  <div class="musicWave" id="musicWave" aria-hidden="true"></div>
+  <div class="musicTimes"><span id="musicCurrent">0:00</span><span id="musicDuration">0:00</span></div>
+  <div class="musicControls">
+   <button type="button" id="musicShuffle" aria-label="Shuffle unavailable" class="off" disabled title="Shuffle is managed in BitChord">⇄</button>
+   <button type="button" aria-label="Previous track" onclick="musicAction('previous')">⏮︎</button>
+   <button type="button" aria-label="Play or pause" id="musicPlay" onclick="musicAction('toggle')">▶︎</button>
+   <button type="button" aria-label="Next track" onclick="musicAction('next')">⏭︎</button>
+   <button type="button" id="musicRepeat" aria-label="Repeat unavailable" class="off" disabled title="Repeat is managed in BitChord">↻</button>
+  </div>
+  <div class="musicVolume"><span>VOL</span><input type="range" min="0" max="1" step=".01" value=".7" disabled aria-label="Volume controlled by BitChord"></div>
+  <div class="musicQueueHead"><span>Up next</span><span id="musicQueueCount">BitChord queue</span></div>
+  <div class="musicQueue" id="musicQueue">Open BitChord to manage your queue.</div>
+  <div id="musicHint">Android app connection required</div>
  </div> <details class="config"><summary>Settings &amp; voice</summary>
  <div class="settings">
   <input id="key" type="password" placeholder="Gemini API key">
@@ -666,10 +691,20 @@ function musicAction(action){
 function refreshMusicWidget(){
  const track=document.getElementById("musicTrack");
  if(!track)return;
+ const art=document.getElementById("musicArt");
+ const hint=document.getElementById("musicHint");
+ const play=document.getElementById("musicPlay");
+ const fmt=t=>{t=Number(t);return Number.isFinite(t)&&t>=0?Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0"):"0:00";};
+ const bars=document.getElementById("musicWave");
+ if(!bars.dataset.ready){
+  for(let i=0;i<48;i++){const b=document.createElement("i");b.style.height=(24+Math.abs(Math.sin(i*1.7)*Math.cos(i*.45))*70)+"%";bars.appendChild(b);}
+  bars.dataset.ready="1";
+ }
  if(!window.AndroidAssistant || typeof AndroidAssistant.getMusicState!=="function"){
-  track.textContent="Android app required";
-  document.getElementById("musicArtist").textContent="";
-  document.getElementById("musicHint").textContent="Connect through Neelm's Android app.";
+  track.textContent="No songs yet";
+  document.getElementById("musicArtist").textContent="Connect BitChord to Neelm";
+  hint.textContent="Music controls become available in Neelm's Android app.";
+  document.getElementById("musicConnect").textContent="Connect";
   return;
  }
  try{
@@ -677,24 +712,44 @@ function refreshMusicWidget(){
   const connect=document.getElementById("musicConnect");
   connect.textContent=state.access?"Open BitChord":"Grant access";
   if(!state.access){
-   track.textContent="BitChord access not enabled";
-   document.getElementById("musicArtist").textContent="";
-   document.getElementById("musicHint").textContent="Tap Grant access, then enable Neelm in Notification access.";
-   document.getElementById("musicPlay").textContent="▶";
+   track.textContent="No songs yet";
+   document.getElementById("musicArtist").textContent="Grant access to BitChord";
+   hint.textContent="Tap Grant access, then enable Neelm in Android Notification access.";
+   play.textContent="▶︎";
+   document.getElementById("musicCurrent").textContent="0:00";
+   document.getElementById("musicDuration").textContent="0:00";
+   document.getElementById("musicQueue").textContent="Connect BitChord to see playback status.";
    return;
   }
   if(!state.connected){
    track.textContent="Nothing playing";
-   document.getElementById("musicArtist").textContent="";
-   document.getElementById("musicHint").textContent="Open BitChord and start a track.";
-   document.getElementById("musicPlay").textContent="▶";
+   document.getElementById("musicArtist").textContent="Your BitChord library stays in BitChord";
+   hint.textContent="Open BitChord and start a track.";
+   play.textContent="▶︎";
+   document.getElementById("musicCurrent").textContent="0:00";
+   document.getElementById("musicDuration").textContent="0:00";
+   document.getElementById("musicQueue").textContent="Your upcoming tracks are managed in BitChord.";
+   bars.querySelectorAll("i").forEach(b=>b.classList.remove("on"));
    return;
   }
   track.textContent=state.title||"Unknown track";
   document.getElementById("musicArtist").textContent=state.artist||"";
-  document.getElementById("musicHint").textContent=state.playing?"Playing in BitChord":"Paused";
-  document.getElementById("musicPlay").textContent=state.playing?"Ⅱ":"▶";
- }catch(e){document.getElementById("musicHint").textContent="Waiting for BitChord…";}
+  hint.textContent=state.playing?"Playing in BitChord":"Paused in BitChord";
+  play.textContent=state.playing?"Ⅱ":"▶︎";
+  const current=state.position??state.currentPosition??state.elapsed??0;
+  const duration=state.duration??state.durationMs??0;
+  const currentSec=Number(current)>10000?Number(current)/1000:Number(current);
+  const durationSec=Number(duration)>10000?Number(duration)/1000:Number(duration);
+  document.getElementById("musicCurrent").textContent=fmt(currentSec);
+  document.getElementById("musicDuration").textContent=fmt(durationSec);
+  const progress=durationSec>0?Math.max(0,Math.min(1,currentSec/durationSec)):0;
+  bars.querySelectorAll("i").forEach((b,i)=>b.classList.toggle("on",i<progress*48));
+  const artwork=state.artworkUrl||state.albumArtUrl||state.artwork||"";
+  if(typeof artwork==="string" && /^https?:|^data:image\//i.test(artwork)) art.style.backgroundImage='url("'+artwork.replace(/["\\]/g,"")+'")';
+  else art.style.backgroundImage="";
+  document.getElementById("musicQueue").textContent="Your upcoming tracks are managed in BitChord.";
+  document.getElementById("musicQueueCount").textContent="In BitChord";
+ }catch(e){hint.textContent="Waiting for BitChord playback information…";}
 }
 setInterval(refreshMusicWidget,1800);
 
