@@ -38,7 +38,6 @@ class HomeActivity : Activity() {
   private lateinit var search: EditText
   private lateinit var speechOverlay: TextView
   private lateinit var lightform: LivingLightformView
-  private lateinit var speechOverlay: TextView
   private var apps: List<LaunchableApp> = emptyList()
 
   private data class LaunchableApp(val label: String, val packageName: String)
