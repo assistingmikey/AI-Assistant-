@@ -316,7 +316,20 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 #voiceStatus{position:fixed;left:12px;right:12px;z-index:1001;text-align:center;color:white;background:#202536;border-radius:12px;padding:6px;font:13px Arial;pointer-events:none}
 #voiceStatus:empty{display:none}
 </style>
-<style>#wallpaper{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;background:#000}body{background:#000}</style></head>
+<style>#wallpaper{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;background:#000}body{background:#000}</style><style>
+.fullAccessButton{width:100%;text-align:left;background:linear-gradient(120deg,#24558c,#473c82)!important;border:1px solid #9ac7ff55!important;border-radius:14px!important;padding:13px 15px!important}
+.fullAccessPanel{margin:10px 0;padding:12px;border:1px solid #ffffff30;border-radius:16px;background:linear-gradient(145deg,#18243be8,#0b1223ee);backdrop-filter:blur(18px)}
+.fullAccessPanel[hidden]{display:none}
+.accessIntro,.accessFoot{font-size:11px;line-height:1.5;color:#aebbd2}
+.accessRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #ffffff18}
+.accessRow>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.accessRow strong{font-size:13px;color:#f1f5ff}
+.accessRow small{font-size:11px;color:#9eacc5}
+.accessState{font-size:10px;color:#9eb7dc}
+.accessRow button,.accessRefresh{flex:none;padding:8px 11px;font-size:11px;border-radius:10px}
+.accessFoot{margin:12px 0}
+.accessRefresh{width:100%;background:#ffffff13;border:1px solid #ffffff26}
+</style></head>
 <body>
 <video id="wallpaper" autoplay muted loop playsinline aria-hidden="true"><source src="assets/VID_28_12_2026_12_11_33.mp4" type="video/mp4"></video><div id="avatarAction" aria-hidden="true"></div>
 <header>
@@ -372,8 +385,17 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
   </select>
  </div>
  <div class="settings">
-  <button onclick="enableWake()">Enable background listening</button>
+  <button type="button" class="fullAccessButton" onclick="toggleFullAccess()">Full access · Permission center</button>
  </div>
+ <section id="fullAccessPanel" class="fullAccessPanel" hidden>
+  <div class="accessIntro">Choose what Neelm can use. Android will ask separately for each permission.</div>
+  <div class="accessRow"><div><strong>Microphone</strong><small>Voice commands and wake word</small><span id="accessMic" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('microphone')">Grant</button></div>
+  <div class="accessRow"><div><strong>Location</strong><small>Answer location requests</small><span id="accessLocation" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('location')">Grant</button></div>
+  <div class="accessRow"><div><strong>Notifications</strong><small>Show listening status and alerts</small><span id="accessNotifications" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('notifications')">Grant</button></div>
+  <div class="accessRow"><div><strong>BitChord media access</strong><small>Read playback state and control music</small><span id="accessMedia" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('media')">Grant</button></div>
+  <p class="accessFoot">More powerful controls, such as interacting with other apps, require separate Android features and will be added only with clear explanations and your approval.</p>
+  <button type="button" class="accessRefresh" onclick="refreshNeelmAccess()">Refresh permissions</button>
+ </section>
  <div class="settings" id="cloudSettings" style="display:none">
   <input id="ttsKey" type="password" placeholder="TTS.ai API key" autocomplete="off">
   <button onclick="toggleTtsKey()">Show</button>
@@ -507,6 +529,35 @@ function toggleTtsKey() {
  k.type = k.type === "password" ? "text" : "password";
 }
 
+function toggleFullAccess() {
+ const panel=document.getElementById("fullAccessPanel");
+ panel.hidden=!panel.hidden;
+ if(!panel.hidden) refreshNeelmAccess();
+}
+function refreshNeelmAccess() {
+ if(!window.AndroidAssistant || typeof AndroidAssistant.getPermissionStatus!=="function"){
+  ["accessMic","accessLocation","accessNotifications","accessMedia"].forEach(id=>document.getElementById(id).textContent="Available in installed Android app");
+  return;
+ }
+ try{
+  const s=JSON.parse(AndroidAssistant.getPermissionStatus());
+  const set=(id,ok)=>document.getElementById(id).textContent=ok?"Allowed":"Not granted";
+  set("accessMic",s.microphone);
+  set("accessLocation",s.location);
+  set("accessNotifications",s.notifications);
+  set("accessMedia",s.media);
+ }catch(e){console.warn("Permission status unavailable",e);}
+}
+function requestNeelmAccess(kind) {
+ if(!window.AndroidAssistant || typeof AndroidAssistant.requestPermission!=="function"){
+  thinking.textContent="Install Neelm's Android app to manage phone permissions.";
+  return;
+ }
+ try{
+  AndroidAssistant.requestPermission(kind);
+  setTimeout(refreshNeelmAccess,700);
+ }catch(e){thinking.textContent="Couldn't open that permission request.";}
+}
 function enableWake() {
  if (window.AndroidAssistant && typeof window.AndroidAssistant.enableBackgroundListening === "function") {
   window.AndroidAssistant.enableBackgroundListening();
