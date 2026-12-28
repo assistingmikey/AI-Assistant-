@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
                 .put("location", fine || coarse)
                 .put("notifications", notifications)
                 .put("media", hasMusicNotificationAccess())
+                .put("accessibility", NeelmAccessibilityService.isEnabled(this@MainActivity))
                 .toString()
         }
 
@@ -215,6 +216,7 @@ class MainActivity : ComponentActivity() {
                         if (hasMusicNotificationAccess()) openBitChord()
                         else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                     }
+                    "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
             }
         }
@@ -236,6 +238,23 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun openInstagram(): Boolean {
+            return try {
+                val launch = packageManager.getLaunchIntentForPackage("com.instagram.android") ?: return false
+                startActivity(launch)
+                true
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun instagramTap(label: String): Boolean =
+            NeelmAccessibilityService.tapInstagramLabel(label)
+
+        @JavascriptInterface
+        fun instagramType(value: String): Boolean =
+            NeelmAccessibilityService.typeInstagramText(value)
 
         @JavascriptInterface
         fun openAppFromUrl(rawUrl: String) {
