@@ -38,6 +38,7 @@ class HomeActivity : Activity() {
   private lateinit var search: EditText
   private lateinit var speechOverlay: TextView
   private lateinit var lightform: LivingLightformView
+  private lateinit var speechOverlay: TextView
   private var apps: List<LaunchableApp> = emptyList()
 
   private data class LaunchableApp(val label: String, val packageName: String)
@@ -145,9 +146,10 @@ class HomeActivity : Activity() {
       contentDescription = "Activate assistant"
       setOnClickListener { openAssistant() }
     }
-    assistant.addView(LivingLightformView(this), LinearLayout.LayoutParams(
-      ViewGroup.LayoutParams.MATCH_PARENT, dp(142)
-    ))
+    lightform = LivingLightformView(this)
+    assistant.addView(lightform, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(118)))
+    speechOverlay = text("", 18f, Color.WHITE, true).apply { visibility = View.GONE; maxLines = 3; setPadding(dp(12), dp(4), dp(12), dp(8)) }
+    assistant.addView(speechOverlay, matchWrap())
     assistant.addView(text("TAP TO AWAKEN", 11f, Color.rgb(193, 211, 239), true), matchWrap())
     root.addView(assistant, LinearLayout.LayoutParams(
       ViewGroup.LayoutParams.MATCH_PARENT, dp(184)
@@ -316,6 +318,8 @@ class HomeActivity : Activity() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val bounds = RectF()
     private var phase = 0f
+    enum class State { IDLE, LISTENING, THINKING, SPEAKING }
+    var state: State = State.IDLE
 
     init {
       importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -327,7 +331,12 @@ class HomeActivity : Activity() {
       val cy = height / 2f
       val scale = (height.coerceAtMost(width) * 0.37f)
       phase += 0.018f
-      val breathe = when (state) {\n        State.IDLE -> 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f\n        State.LISTENING -> 1f + kotlin.math.sin((phase * 2.8f).toDouble()).toFloat() * 0.075f\n        State.THINKING -> 1f + kotlin.math.sin((phase * 1.5f).toDouble()).toFloat() * 0.045f\n        State.SPEAKING -> 1f + kotlin.math.sin((phase * 4.2f).toDouble()).toFloat() * 0.095f\n      }
+      val breathe = when (state) {
+        State.IDLE -> 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f
+        State.LISTENING -> 1f + kotlin.math.sin((phase * 2.8f).toDouble()).toFloat() * 0.075f
+        State.THINKING -> 1f + kotlin.math.sin((phase * 1.5f).toDouble()).toFloat() * 0.045f
+        State.SPEAKING -> 1f + kotlin.math.sin((phase * 4.2f).toDouble()).toFloat() * 0.095f
+      }
 
       // A soft pool of light behind the form.
       glow.shader = android.graphics.RadialGradient(
@@ -368,7 +377,8 @@ class HomeActivity : Activity() {
       ribbon.shader = null
 
       // Tiny light fragments orbit the ribbons, keeping the centre visually open.
-      for (i in 0..6) {
+      val fragmentCount = if (state == State.THINKING) 11 else 7
+      for (i in 0 until fragmentCount) {
         val angle = phase * (if (state == State.THINKING) 0.9f else 0.45f + i * 0.035f) + i * (Math.PI.toFloat() * 2f / fragmentCount)
         val radius = scale * (0.82f + 0.08f * kotlin.math.sin((phase * 1.7f + i).toDouble()).toFloat())
         val x = cx + kotlin.math.cos(angle.toDouble()).toFloat() * radius
