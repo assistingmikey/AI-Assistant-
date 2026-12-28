@@ -38,5 +38,8 @@ tube(body,gold,[[-.18,1.1,.14],[0,.9,.26],[.18,1.1,.14]],.015);
 function resize(){let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();root.scale.setScalar(Math.min(1,w/h*1.45));root.position.y=0;}
 resize();window.addEventListener('resize',resize);
 document.getElementById('conceptAvatar').style.display='none';
-let clock=new T.Clock();function frame(){requestAnimationFrame(frame);let t=clock.getElapsedTime();body.rotation.z=.025*Math.sin(t*.8);body.position.y=1.3+.012*Math.sin(t*1.4);head.rotation.y=.28*Math.sin(t*.42);head.rotation.x=.04*Math.sin(t*.7);back.rotation.z=.035*Math.sin(t*.9);arms.forEach((a,i)=>{a.rotation.x=.035*Math.sin(t*.8+i);});let blink=(t%6.7)>6.53;eyes.forEach(e=>e.scale.y=blink?.08:1);renderer.render(scene,camera);}frame();
-}catch(e){canvas.remove();console.warn('3D unavailable',e);}
+let viewYaw=0,viewPitch=0;
+window.addEventListener('neelm-view',e=>{viewYaw=e.detail.yaw;viewPitch=e.detail.pitch;});
+if(window.neelmView){viewYaw=window.neelmView.yaw;viewPitch=window.neelmView.pitch;}
+let clock=new T.Clock();function frame(){requestAnimationFrame(frame);let t=clock.getElapsedTime();body.rotation.z=.025*Math.sin(t*.8);body.position.y=1.3+.012*Math.sin(t*1.4);head.rotation.y=.28*Math.sin(t*.42);head.rotation.x=.04*Math.sin(t*.7);back.rotation.z=.035*Math.sin(t*.9);arms.forEach((a,i)=>{a.rotation.x=.035*Math.sin(t*.8+i);});let blink=(t%6.7)>6.53;eyes.forEach(e=>e.scale.y=blink?.08:1);root.rotation.y=-viewYaw*Math.PI/180;root.rotation.x=viewPitch*Math.PI/180;renderer.render(scene,camera);}frame();
+}catch(e){canvas.remove();document.getElementById('conceptAvatar').style.display='block';console.warn('3D unavailable',e);}
