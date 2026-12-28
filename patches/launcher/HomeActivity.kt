@@ -13,6 +13,7 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -211,7 +212,17 @@ class HomeActivity : Activity() {
         setPadding(dp(3), dp(6), dp(3), dp(6))
         setOnClickListener { launchApp(app.packageName) }
       }
-      cell.addView(text("●", 28f, Color.rgb(170, 198, 238), true), matchWrap())
+      val appIcon = ImageView(this).apply {
+        try {
+          setImageDrawable(packageManager.getApplicationIcon(app.packageName))
+        } catch (_: Exception) {
+          setImageDrawable(null)
+        }
+        scaleType = ImageView.ScaleType.FIT_CENTER
+      }
+      cell.addView(appIcon, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+        bottomMargin = dp(5)
+      })
       cell.addView(text(app.label, 10f, Color.rgb(226, 233, 245)).apply {
         maxLines = 2
       }, matchWrap())
