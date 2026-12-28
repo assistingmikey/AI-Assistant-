@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
             textSize = prefs.getInt("clock_size", 48).toFloat(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
         }
+        page.addView(textButton("⋮", 22) { showLauncherMenu() }.apply { contentDescription = "Launcher menu" })
         page.addView(clock)
         page.addView(label(java.text.SimpleDateFormat("EEE · dd MMM", Locale.getDefault()).format(java.util.Date()).uppercase(), 13, CYAN))
         page.addView(actionButton("Ask or search anything") { showWebWorkspace() })
@@ -132,7 +133,6 @@ class MainActivity : ComponentActivity() {
         }
         heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
         page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 94))))
-        page.addView(navBar())
     }
 
     private inner class OrbitView(context: Context) : View(context) {
@@ -188,11 +188,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showWebWorkspace() {
-        activeTab = "assistant"; page.removeAllViews()
-        page.addView(header("AI workspace", "WEB WORKSPACE"))
+        activeTab = "assistant"
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        val stage = FrameLayout(this).apply { setBackgroundColor(Color.rgb(5, 9, 18)) }
         val web = android.webkit.WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.useWideViewPort = true
+        web.settings.loadWithOverviewMode = false
         web.webViewClient = object : android.webkit.WebViewClient() {
             override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
                 val u = request.url
@@ -203,9 +206,71 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         }
-        page.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
-        page.addView(navBar())
+        stage.addView(web, FrameLayout.LayoutParams(-1, -1))
+        val back = TextView(this).apply {
+            text = "‹"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            background = rounded(Color.argb(165, 15, 24, 40), 24)
+            contentDescription = "Return to launcher"
+            setOnClickListener { exitWorkspace() }
+        }
+        stage.addView(back, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.START).apply {
+            topMargin = dp(12); leftMargin = dp(12)
+        })
+        val entry = ParticleEntryView(this)
+        stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
+        setContentView(stage)
         web.loadUrl("https://assistingmikey.github.io/AI-Assistant-/")
+        entry.startEntry()
+    }
+
+    private fun exitWorkspace() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        buildShell()
+        showHome()
+    }
+
+    @Deprecated("Legacy back navigation")
+    override fun onBackPressed() {
+        if (activeTab == "assistant") { exitWorkspace(); return }
+        if (activeTab != "home") { showHome(); return }
+        super.onBackPressed()
+    }
+
+    private fun showLauncherMenu() {
+        val menu = android.app.AlertDialog.Builder(this)
+            .setTitle("Launcher")
+            .setItems(arrayOf("All apps", "Customize", "Settings")) { _, which ->
+                when (which) { 0 -> showApps(); 1 -> showCustomize(); 2 -> showSettings() }
+            }.create()
+        menu.show()
+    }
+
+    private inner class ParticleEntryView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val random = java.util.Random(41)
+        private val particles = List(140) { Triple(random.nextFloat(), random.nextFloat(), random.nextFloat()) }
+        private var started = 0L
+        fun startEntry() {
+            started = android.os.SystemClock.uptimeMillis()
+            isClickable = true
+            postInvalidateOnAnimation()
+        }
+        override fun onDraw(canvas: Canvas) {
+            val t = ((android.os.SystemClock.uptimeMillis() - started) / 850f).coerceIn(0f, 1f)
+            val ease = 1f - (1f - t) * (1f - t) * (1f - t)
+            canvas.drawColor(Color.argb((255 * (1f - t)).toInt(), 5, 9, 18))
+            val cx = width * .5f; val cy = height * .58f
+            particles.forEachIndexed { i, p ->
+                val x = p.first * width; val y = p.second * height
+                val px = x + (cx - x) * ease; val py = y + (cy - y) * ease
+                paint.color = if (i % 3 == 0) Color.rgb(153, 113, 255) else CYAN
+                paint.alpha = (220 * (1f - t)).toInt()
+                paint.strokeWidth = dp(1).toFloat()
+                canvas.drawLine(px, py, px + (x - px) * .13f, py + (y - py) * .13f, paint)
+                canvas.drawCircle(px, py, dp(1) * (1f + p.third * 1.5f), paint)
+            }
+            if (t < 1f) postInvalidateOnAnimation() else { isClickable = false; (parent as? android.view.ViewGroup)?.removeView(this) }
+        }
     }
 
     private fun showAssistant() {
@@ -529,16 +594,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navBar(): View {
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }
-        listOf("home" to "⌂", "assistant" to "✦", "apps" to "▦", "customize" to "◈").forEach { (tab, glyph) ->
-            val title = when (tab) { "home" -> "Home"; "assistant" -> "AI"; "apps" -> "Apps"; else -> "Style" }
-            bar.addView(TextView(this).apply {
-                text = glyph + "\n" + title; textSize = 11f; gravity = Gravity.CENTER
-                setTextColor(if (activeTab == tab) CYAN else MUTED); setPadding(dp(10), dp(5), dp(10), dp(5))
-                setOnClickListener { when (tab) { "home" -> showHome(); "assistant" -> showWebWorkspace(); "apps" -> showApps(); else -> showCustomize() } }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
+        return textButton("‹  Home", 14) { showHome() }.apply {
+            contentDescription = "Return to home"
         }
-        return bar
     }
 
     private fun pickWidget() {
