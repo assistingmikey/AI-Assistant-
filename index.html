@@ -842,6 +842,30 @@ async function send() {
  add("user",text);
 
    // BASIC INSTAGRAM ON-SCREEN CONTROLS (typing only; never auto-send)
+  const chatMatch=text.match(/^(?:open instagram and )?open\\s+(.+?)['’]s\\s+chat\\s+and\\s+(?:text|type|write)\\s+(?:them\\s+)?(?:this(?:\\s*[:,-]\\s*|\\s+))?(.+)$/i);
+  if(chatMatch){
+   const clean=value=>value.trim().replace(/^[\"'“”]|[\"'“”]$/g,"").trim();
+   const person=clean(chatMatch[1]),words=clean(chatMatch[2]);
+   if(!window.AndroidAssistant || typeof AndroidAssistant.instagramOpenChat!=="function" || typeof AndroidAssistant.instagramType!=="function"){
+    reply("Chat preparation needs the updated Android app.");return;
+   }
+   if(!person || !words){reply("Tell me the person's exact visible Instagram name and the message to prepare.");return;}
+   if(!AndroidAssistant.instagramOpenChat(person)){
+    const opened=typeof AndroidAssistant.openInstagram==="function" && AndroidAssistant.openInstagram();
+    reply(opened
+     ?"Instagram is open. Go to Messages and make sure the exact person's row is visible, then repeat the request. I won't guess which profile to open."
+     :"I couldn't find that exact name in Instagram's visible Messages inbox. Open the inbox and try again.");
+    return;
+   }
+   reply("Opened "+person+"'s chat. Preparing your message…");
+   setTimeout(()=>{
+    const typed=AndroidAssistant.instagramType(words);
+    reply(typed
+     ?"Message prepared in "+person+"'s chat. It has NOT been sent; review it and tap Send yourself."
+     :"The chat opened, but I couldn't identify its message field. Nothing was sent.");
+   },1000);
+   return;
+  }
   const tapMatch=text.match(/^tap instagram (.+)$/i);
   if(tapMatch){neelmInstagramTap(tapMatch[1]);return;}
   const typeMatch=text.match(/^type in instagram[: ]+(.+)$/i);
