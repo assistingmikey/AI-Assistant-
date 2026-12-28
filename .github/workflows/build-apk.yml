@@ -7,7 +7,7 @@ on:
       - 'android/**'
       - '.github/workflows/build-apk.yml'
   push:
-    branches: [ main ]
+    branches: [ main, product/standalone-assistant-app ]
     paths:
       - 'android/**'
       - '.github/workflows/build-apk.yml'
