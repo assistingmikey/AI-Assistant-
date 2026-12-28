@@ -279,6 +279,13 @@ header,main{position:relative;z-index:1}
 .controls button#send,.controls button#attach{min-width:44px!important;width:44px!important;height:44px!important;flex:0 0 44px!important}
 .workspace>.conversation{touch-action:manipulation}
 </style>
+<style>
+body > .controls{position:fixed!important;left:12px;right:12px;bottom:12px;z-index:1000!important;max-width:700px;margin:0 auto!important;transform:none!important;pointer-events:auto;touch-action:manipulation}
+body > .controls input#msg{display:block!important;visibility:visible!important;opacity:1!important;width:0;flex:1 1 0%;color:#fff!important;-webkit-text-fill-color:#fff}
+body > .controls #send{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:relative!important}
+body > .controls #send svg,body > .controls #send span{pointer-events:none}
+.workspace>.conversation{padding-bottom:76px!important}
+</style>
 </head>
 <body>
 <div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
@@ -828,6 +835,17 @@ function newChat() {
 }
 
 const bar=document.querySelector(".controls");
+// Keep interactive controls outside the transformed 3D scene.
+document.body.appendChild(bar);
+const menu=document.getElementById("attachMenu");
+function fitComposer(){
+ const vv=window.visualViewport;
+ const inset=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
+ bar.style.bottom=(12+inset)+"px";
+}
+window.addEventListener("resize",fitComposer);
+if(window.visualViewport){visualViewport.addEventListener("resize",fitComposer);visualViewport.addEventListener("scroll",fitComposer);}
+fitComposer();
 const sendButton=document.getElementById("send");
 function updateBar(){
  const typing=!!msg.value.trim();
@@ -853,7 +871,7 @@ document.getElementById("filePick").onchange=e=>{
  attach.hidden=true;document.getElementById("attach").setAttribute("aria-expanded","false");
 };
 msg.addEventListener("keydown",e => {
- if (e.key === "Enter") send();
+ if (e.key === "Enter" && !e.isComposing) {e.preventDefault();send();}
 });
 
 render();
