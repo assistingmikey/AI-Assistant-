@@ -231,6 +231,16 @@ header{background:transparent;border:0;backdrop-filter:none}
 @media(min-width:900px){.workspace>.panel,.workspace>.conversation{width:72%}}
 </style>
 <style>
+.musicWidget{display:flex;flex-direction:column;gap:8px}
+.musicTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.musicTop button{font-size:11px;padding:7px 10px}
+.musicControls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:4px}
+.musicControls button{min-width:42px;height:38px;padding:0 10px;background:#24385b;border:1px solid #7896c6;border-radius:12px}
+.musicControls #musicPlay{min-width:48px;background:linear-gradient(135deg,#79c8ff,#b17bff);color:#101422}
+#musicTrack{color:#edf5ff;font-size:13px;font-weight:bold;overflow-wrap:anywhere}
+#musicArtist{font-size:11px}
+</style>
+<style>
 #avatarStage{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 #avatarStage model-viewer{width:100%;height:100%;background:transparent;pointer-events:none}
 header,main{position:relative;z-index:1}
@@ -313,7 +323,17 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  </div>
 
  </section>
- <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget"><strong>♫ Music</strong><p class="muted">No music app connected</p></div> <details class="config"><summary>Settings &amp; voice</summary>
+ <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget musicWidget">
+  <div class="musicTop"><strong>♫ BitChord</strong><button id="musicConnect" type="button" onclick="connectBitChord()">Connect</button></div>
+  <div id="musicTrack" class="muted">Connect BitChord to Neelm</div>
+  <div id="musicArtist" class="muted"></div>
+  <div class="musicControls">
+   <button type="button" aria-label="Previous track" onclick="musicAction('previous')">⏮</button>
+   <button type="button" aria-label="Play or pause" id="musicPlay" onclick="musicAction('toggle')">▶</button>
+   <button type="button" aria-label="Next track" onclick="musicAction('next')">⏭</button>
+  </div>
+  <div id="musicHint" class="muted">Android app connection required</div>
+ </div> <details class="config"><summary>Settings &amp; voice</summary>
  <div class="settings">
   <input id="key" type="password" placeholder="Gemini API key">
   <button onclick="toggleKey()">Show</button>
@@ -619,6 +639,64 @@ function openApp(name) {
  window.open(url,"_blank");
 }
 
+// BITCHORD MEDIA SESSION BRIDGE
+function connectBitChord(){
+ if(!window.AndroidAssistant || typeof AndroidAssistant.hasMusicAccess!=="function"){
+  document.getElementById("musicHint").textContent="Open Neelm in its Android app to connect BitChord.";
+  return;
+ }
+ try{
+  if(!AndroidAssistant.hasMusicAccess()) AndroidAssistant.requestMusicAccess();
+  else AndroidAssistant.openBitChord();
+  setTimeout(refreshMusicWidget,900);
+ }catch(e){document.getElementById("musicHint").textContent="Couldn't open music connection settings.";}
+}
+function musicAction(action){
+ if(!window.AndroidAssistant || typeof AndroidAssistant.musicAction!=="function"){
+  document.getElementById("musicHint").textContent="Music controls need the Neelm Android app.";
+  return;
+ }
+ try{
+  const ok=AndroidAssistant.musicAction(action);
+  if(!ok) document.getElementById("musicHint").textContent="Open BitChord and start a track first.";
+  setTimeout(refreshMusicWidget,350);
+ }catch(e){document.getElementById("musicHint").textContent="Couldn't control BitChord.";}
+}
+function refreshMusicWidget(){
+ const track=document.getElementById("musicTrack");
+ if(!track)return;
+ if(!window.AndroidAssistant || typeof AndroidAssistant.getMusicState!=="function"){
+  track.textContent="Android app required";
+  document.getElementById("musicArtist").textContent="";
+  document.getElementById("musicHint").textContent="Connect through Neelm's Android app.";
+  return;
+ }
+ try{
+  const state=JSON.parse(AndroidAssistant.getMusicState());
+  const connect=document.getElementById("musicConnect");
+  connect.textContent=state.access?"Open BitChord":"Grant access";
+  if(!state.access){
+   track.textContent="BitChord access not enabled";
+   document.getElementById("musicArtist").textContent="";
+   document.getElementById("musicHint").textContent="Tap Grant access, then enable Neelm in Notification access.";
+   document.getElementById("musicPlay").textContent="▶";
+   return;
+  }
+  if(!state.connected){
+   track.textContent="Nothing playing";
+   document.getElementById("musicArtist").textContent="";
+   document.getElementById("musicHint").textContent="Open BitChord and start a track.";
+   document.getElementById("musicPlay").textContent="▶";
+   return;
+  }
+  track.textContent=state.title||"Unknown track";
+  document.getElementById("musicArtist").textContent=state.artist||"";
+  document.getElementById("musicHint").textContent=state.playing?"Playing in BitChord":"Paused";
+  document.getElementById("musicPlay").textContent=state.playing?"Ⅱ":"▶";
+ }catch(e){document.getElementById("musicHint").textContent="Waiting for BitChord…";}
+}
+setInterval(refreshMusicWidget,1800);
+
 // QUICK COMMANDS
 async function send() {
  if (busy) return;
@@ -632,7 +710,30 @@ async function send() {
  msg.value = ""; updateBar();
  add("user",text);
 
- // TIME
+   // BITCHORD VOICE CONTROLS
+  if (/^(pause|stop) (the )?music$/.test(command)) {
+   musicAction("pause"); reply("Pausing the music."); return;
+  }
+  if (/^(play|resume|start) (the )?music$/.test(command)) {
+   if(window.AndroidAssistant && AndroidAssistant.musicAction("play")) reply("Resuming the music.");
+   else { connectBitChord(); reply("Opening BitChord. Start a track there if nothing is playing."); }
+   return;
+  }
+  if (/^(next|skip|next song|next track)$/.test(command)) {
+   musicAction("next"); reply("Skipping to the next track."); return;
+  }
+  if (/^(previous|previous song|previous track|go back)$/.test(command)) {
+   musicAction("previous"); reply("Going to the previous track."); return;
+  }
+  if (command==="what's playing" || command==="what is playing" || command==="current song") {
+   try {
+    const s=JSON.parse(AndroidAssistant.getMusicState());
+    reply(s.connected ? "Now playing: "+s.title+(s.artist?" by "+s.artist:"") : "Nothing is playing in BitChord right now.");
+   } catch(e) { reply("Music status is available in the Neelm Android app."); }
+   return;
+  }
+
+// TIME
  if (
   command === "time" ||
   command.includes("what time is it") ||
