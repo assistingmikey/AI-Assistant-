@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
         ).filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString() }.take(8)
+            .sortedBy { it.loadLabel(packageManager).toString() }.take(prefs.getInt("orbit_count", 8))
         private val icons = apps.map { it.loadIcon(packageManager) }
         private val points = mutableListOf<Pair<Float, Float>>()
         private val palette = intArrayOf(CYAN, Color.MAGENTA, Color.rgb(255,170,65), Color.rgb(125,100,255))
@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
             val w = width.toFloat(); val h = height.toFloat()
             if (w <= 0 || h <= 0) return
             val cx = w / 2; val cy = h * .58f
-            val rx = w * .40f; val ry = h * .34f
+            val rx = w * (prefs.getInt("orbit_width", 40) / 100f); val ry = h * .34f
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1).toFloat()
             paint.color = Color.argb(100, 100, 160, 255)
             c.drawOval(cx-rx, cy-ry, cx+rx, cy+ry, paint)
@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
                 val x = cx + rx * kotlin.math.cos(angle).toFloat()
                 val y = cy + ry * kotlin.math.sin(angle).toFloat()
                 points.add(x to y)
-                val radius = minOf(dp(25).toFloat(), w * .085f)
+                val radius = minOf(dp(prefs.getInt("orbit_size", 25)).toFloat(), w * .10f)
                 paint.style = Paint.Style.FILL
                 paint.color = Color.argb(230, 17, 23, 46); c.drawCircle(x,y,radius,paint)
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2).toFloat()
@@ -453,6 +453,22 @@ class MainActivity : ComponentActivity() {
         activeTab = "customize"; page.removeAllViews()
         page.addView(header("Customize", "MAKE THE HOME SCREEN YOURS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(sectionTitle("ORBIT HOME"))
+        fun sliderSetting(title: String, key: String, min: Int, max: Int, default: Int) {
+            content.addView(label(title, 12, MUTED))
+            val slider = SeekBar(this).apply {
+                this.max = max - min
+                progress = (prefs.getInt(key, default) - min).coerceIn(0, max - min)
+            }
+            content.addView(slider)
+            content.addView(actionButton("Save " + title) {
+                prefs.edit().putInt(key, slider.progress + min).apply()
+                toast("Saved. Return home to preview.")
+            })
+        }
+        sliderSetting("Orbit app count", "orbit_count", 3, 8, 8)
+        sliderSetting("Orbit icon size", "orbit_size", 16, 36, 25)
+        sliderSetting("Orbit width", "orbit_width", 25, 43, 40)
         content.addView(sectionTitle("HOME EXPERIENCE"))
         content.addView(label("AI heart height", 12, MUTED))
         val heartSize = SeekBar(this).apply {
