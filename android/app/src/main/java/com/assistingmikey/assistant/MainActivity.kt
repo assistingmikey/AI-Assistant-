@@ -230,7 +230,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendPrompt(prompt: String) {
-        history.add("user" to prompt); assistantStatus = "THINKING"
+        history.add("user" to prompt)
+        val localResult = runLocalAction(prompt)
+        if (localResult != null) {
+            history.add("assistant" to localResult)
+            assistantStatus = "READY"
+            if (activeTab == "assistant") showAssistant()
+            if (prefs.getBoolean("voice_replies", true) && ttsReady) tts?.speak(localResult, TextToSpeech.QUEUE_FLUSH, null, "assistant_action")
+            return
+        }
+        assistantStatus = "THINKING"
         if (activeTab == "assistant") showAssistant()
         val key = decrypt(prefs.getString("api_key", null))
         val provider = prefs.getString("provider", "Groq") ?: "Groq"
@@ -251,6 +260,51 @@ class MainActivity : ComponentActivity() {
                 assistantStatus = "READY"
             }
         }.start()
+    }
+
+    private fun runLocalAction(raw: String): String? {
+        val command = raw.trim()
+        val lower = command.lowercase(Locale.ROOT)
+        if (lower in listOf("show apps", "open app drawer", "all apps")) {
+            showApps()
+            return "Opening your app drawer."
+        }
+        if (lower in listOf("go home", "home screen", "show home")) {
+            showHome()
+            return "Back to your home screen."
+        }
+        if (lower in listOf("volume up", "increase volume")) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            return "Media volume increased."
+        }
+        if (lower in listOf("volume down", "decrease volume")) {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+            return "Media volume decreased."
+        }
+        if (lower == "stop listening") {
+            stopService(Intent(this, WakeService::class.java))
+            return "Background listening stopped."
+        }
+        if (lower in listOf("what time is it", "tell me the time")) {
+            return "It's " + java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(java.util.Date()) + "."
+        }
+        val openMatch = Regex("^(?:please )?(?:open|launch|start) (.+)$", RegexOption.IGNORE_CASE).find(command)
+        if (openMatch != null) {
+            val target = openMatch.groupValues[1].substringBefore(" and ").trim()
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val matches = packageManager.queryIntentActivities(launcher, PackageManager.MATCH_ALL)
+            val match = matches.firstOrNull { it.loadLabel(packageManager).toString().equals(target, true) }
+                ?: matches.firstOrNull { it.loadLabel(packageManager).toString().contains(target, true) }
+            if (match != null) {
+                val launch = packageManager.getLaunchIntentForPackage(match.activityInfo.packageName)
+                if (launch != null) {
+                    startActivity(launch)
+                    return "Opening " + match.loadLabel(packageManager).toString() + "."
+                }
+            }
+            return "I couldn't find an installed app named " + target + "."
+        }
+        return null
     }
 
     private fun askGroq(key: String): String {
