@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm · v24</title>
+<title>⚚ Neelm · v25</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -295,7 +295,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 <div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
- <div class="headActions"><span class="status" id="status">● ONLINE · v24</span></div>
+ <div class="headActions"><span class="status" id="status">● ONLINE · v25</span></div>
 </header>
 
 
@@ -396,6 +396,8 @@ let history = [];
 let voiceOn = true;
 let busy = false;
 let recognition = null;
+let speechAudio = null;
+let speechRequest = 0;
 
 const chat = document.getElementById("chat");
 const msg = document.getElementById("msg");
@@ -459,8 +461,6 @@ function toggleTtsKey() {
  k.type = k.type === "password" ? "text" : "password";
 }
 
-let speechAudio = null;
-let speechRequest = 0;
 function enableWake() {
  if (window.AndroidAssistant && typeof window.AndroidAssistant.enableBackgroundListening === "function") {
   window.AndroidAssistant.enableBackgroundListening();
@@ -770,7 +770,7 @@ async function send() {
  } finally {
   busy = false;
   thinking.textContent = "";
-  status.textContent = "● ONLINE · v24";
+  status.textContent = "● ONLINE · v25";
   document.getElementById("send").disabled = false;
  }
 }
