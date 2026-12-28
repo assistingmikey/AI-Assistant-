@@ -276,6 +276,10 @@ class MainActivity : ComponentActivity() {
             NeelmAccessibilityService.tapInstagramLabel(label)
 
         @JavascriptInterface
+        fun instagramOpenChat(name: String): Boolean =
+            NeelmAccessibilityService.openInstagramChat(name)
+
+        @JavascriptInterface
         fun instagramType(value: String): Boolean =
             NeelmAccessibilityService.typeInstagramText(value)
 
