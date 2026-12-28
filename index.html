@@ -269,9 +269,13 @@ header,main{position:relative;z-index:1}
 @keyframes neelmPulse{from{box-shadow:0 0 16px rgba(143,140,255,.65)}to{box-shadow:0 0 0 12px rgba(143,140,255,0)}}
 @media(prefers-reduced-motion:reduce){.controls button#send{animation:none}}
 </style>
+<style>
+#conceptAvatar{position:absolute;bottom:-5%;left:50%;height:94%;width:auto;max-width:90%;object-fit:contain;transform:translateX(-50%);opacity:.94;filter:drop-shadow(0 0 16px #d9875833)}
+#avatarStage model-viewer:not([src]){display:none}
+</style>
 </head>
 <body>
-<div id="avatarStage"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
+<div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
  <div class="headActions"><span class="status" id="status">● ONLINE</span></div>
@@ -564,11 +568,12 @@ document.getElementById("avatarFile").addEventListener("change", e => {
  avatar.src=avatarUrl;
 });
 avatar.addEventListener("load",()=>{
+ document.getElementById("conceptAvatar").style.display="none";
  const clips=avatar.availableAnimations || [];
  document.getElementById("avatarStatus").textContent="Character loaded. Animation clips: "+(clips.join(", ")||"none");
  if(clips.length){avatar.animationName=clips[0];avatar.play();}
 });
-avatar.addEventListener("error",()=>{document.getElementById("avatarStatus").textContent="Could not load this model. Try a valid GLB file.";});
+avatar.addEventListener("error",()=>{document.getElementById("conceptAvatar").style.display="block";document.getElementById("avatarStatus").textContent="Could not load this model. Try a valid GLB file.";});
 function tossApp(name){
  const icon=document.getElementById("avatarAction");
  icon.textContent=({"youtube":"▶","instagram":"◎","google":"G","whatsapp":"☎","whatsapp business":"☎"})[name]||"✦";
