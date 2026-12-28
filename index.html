@@ -239,6 +239,12 @@ header,main{position:relative;z-index:1}
 @keyframes iconToss{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}25%{opacity:1;transform:translate(-50%,-65%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(5)}}
 </style>
 <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+<style>
+.pageViewport{touch-action:none}
+#chat{touch-action:none}
+#chat.scrollable{touch-action:pan-y}
+#avatarStage:empty{display:none}
+</style>
 </head>
 <body>
 <div id="avatarStage"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
@@ -317,7 +323,8 @@ function goPage(n,animate=true){
  anim=requestAnimationFrame(tick);
 }
 viewport.addEventListener("pointerdown",e=>{
- if(!e.isPrimary||e.button!==0||e.target.closest("input,textarea,select,button,summary,a,#chat,.config,.widget"))return;
+ if(!e.isPrimary||e.button!==0||e.target.closest("input,textarea,select,button,summary,a,.config,.widget,.controls"))return;
+ if(e.target.closest("#chat") && chat.scrollHeight>chat.clientHeight+2)return;
  cancelAnimationFrame(anim);
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
  viewport.setPointerCapture(e.pointerId);
@@ -368,6 +375,7 @@ function render() {
   chat.appendChild(el);
  });
  chat.scrollTop = chat.scrollHeight;
+ chat.classList.toggle("scrollable",chat.scrollHeight>chat.clientHeight+2);
 }
 
 function add(role,text) {
