@@ -829,7 +829,7 @@ function refreshMusicWidget(){
 }
 setInterval(refreshMusicWidget,1800);
 
-// Read a user-selected file only when they send a message with it.
+// Read an explicitly selected file only after the user submits a message.
 async function makeAttachmentPart(file) {
  if(file.size > 12 * 1024 * 1024) throw new Error("That file is over the 12 MB attachment limit.");
  const ext=(file.name.split(".").pop()||"").toLowerCase();
