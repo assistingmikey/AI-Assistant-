@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         activeTab = "home"; page.removeAllViews()
         val clock = TextView(this).apply {
             text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-            textSize = 48f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            textSize = prefs.getInt("clock_size", 48).toFloat(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
         }
         page.addView(clock)
@@ -150,6 +150,12 @@ class MainActivity : ComponentActivity() {
             val w = width.toFloat(); val h = height.toFloat()
             if (w <= 0 || h <= 0) return
             val cx = w / 2; val cy = h * .58f
+            if (prefs.getBoolean("grid_visible", true)) {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f
+                paint.color = Color.argb(55, 105, 100, 220)
+                for (i in -8..8) c.drawLine(cx + i * w / 12f, h * .70f, cx + i * w / 5f, h, paint)
+                for (i in 0..7) { val y = h * (.70f + i * .30f / 7f); c.drawLine(0f, y, w, y, paint) }
+            }
             val rx = w * (prefs.getInt("orbit_width", 40) / 100f); val ry = h * .34f
             paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1).toFloat()
             paint.color = Color.argb(100, 100, 160, 255)
@@ -454,6 +460,12 @@ class MainActivity : ComponentActivity() {
         page.addView(header("Customize", "MAKE THE HOME SCREEN YOURS"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(sectionTitle("ORBIT HOME"))
+        val gridToggle = Switch(this).apply {
+            text = "Perspective grid"; setTextColor(Color.WHITE)
+            isChecked = prefs.getBoolean("grid_visible", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("grid_visible", checked).apply() }
+        }
+        content.addView(gridToggle)
         fun sliderSetting(title: String, key: String, min: Int, max: Int, default: Int) {
             content.addView(label(title, 12, MUTED))
             val slider = SeekBar(this).apply {
@@ -466,6 +478,7 @@ class MainActivity : ComponentActivity() {
                 toast("Saved. Return home to preview.")
             })
         }
+        sliderSetting("Clock size", "clock_size", 32, 80, 48)
         sliderSetting("Orbit app count", "orbit_count", 3, 8, 8)
         sliderSetting("Orbit icon size", "orbit_size", 16, 36, 25)
         sliderSetting("Orbit width", "orbit_width", 25, 43, 40)
