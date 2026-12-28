@@ -537,6 +537,24 @@ class MainActivity : ComponentActivity() {
     private fun runLocalAction(raw: String): String? {
         val command = raw.trim()
         val lower = command.lowercase(Locale.ROOT)
+        val tvCommands = mapOf(
+            "turn on" to ("switch" to "on"), "turn off" to ("switch" to "off"),
+            "volume up" to ("audioVolume" to "volumeUp"), "volume down" to ("audioVolume" to "volumeDown"),
+            "mute" to ("audioMute" to "mute"), "unmute" to ("audioMute" to "unmute"),
+            "next channel" to ("tvChannel" to "channelUp"), "previous channel" to ("tvChannel" to "channelDown"),
+            "pause" to ("mediaPlayback" to "pause"), "play" to ("mediaPlayback" to "play")
+        )
+        val tvPhrase = lower.removePrefix("please ").replace(Regex("^(?:the )?(?:samsung )?tv "), "")
+        val tvAction = when {
+            tvPhrase == "turn on the tv" || tvPhrase == "turn on tv" -> tvCommands["turn on"]
+            tvPhrase == "turn off the tv" || tvPhrase == "turn off tv" -> tvCommands["turn off"]
+            lower.contains("tv") || lower.contains("samsung") -> tvCommands[tvPhrase.removeSuffix(" the tv").removeSuffix(" tv")]
+            else -> null
+        }
+        if (tvAction != null) {
+            sendSamsungCommand(tvAction.first, tvAction.second)
+            return "Sending the TV command."
+        }
         if (lower in listOf("show apps", "open app drawer", "all apps")) {
             showApps()
             return "Opening your app drawer."
@@ -579,6 +597,35 @@ class MainActivity : ComponentActivity() {
             return "I couldn't find an installed app named " + target + "."
         }
         return null
+    }
+
+    private fun sendSamsungCommand(capability: String, command: String) {
+        val id = prefs.getString("st_device", "").orEmpty().trim()
+        val token = decrypt(prefs.getString("st_token", null))
+        if (id.isBlank() || token.isNullOrBlank()) {
+            reportTvResult("Set up Samsung SmartThings in Settings, Remote PC & TV first.")
+            return
+        }
+        Thread {
+            val result = try {
+                val encoded = Uri.encode(id)
+                val body = JSONObject().put("commands", JSONArray().put(JSONObject()
+                    .put("component", "main").put("capability", capability).put("command", command)))
+                val response = postJson("https://api.smartthings.com/v1/devices/" + encoded + "/commands", token, body)
+                if (response.has("error")) "SmartThings rejected the command."
+                else "SmartThings accepted the TV command. Check the TV for the result."
+            } catch (_: Exception) {
+                "Couldn't send the TV command. Check the connection, token and supported TV controls."
+            }
+            runOnUiThread { reportTvResult(result) }
+        }.start()
+    }
+
+    private fun reportTvResult(message: String) {
+        history.add("assistant" to message)
+        if (activeTab == "assistant") showAssistant()
+        if (prefs.getBoolean("voice_replies", true) && ttsReady)
+            tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "tv_result")
     }
 
     private fun askGroq(key: String): String {
@@ -698,6 +745,30 @@ class MainActivity : ComponentActivity() {
             val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(12)) }
             panel.addView(sectionTitle("PC"))
             panel.addView(label("No PC paired • Windows companion required", 14, MUTED))
+            panel.addView(sectionTitle("SAMSUNG SMART TV • SMARTTHINGS"))
+            panel.addView(label("Requires a compatible TV registered in SmartThings. Use a token with device read and execute permissions.", 14, MUTED))
+            val device = field("SmartThings device ID", prefs.getString("st_device", "") ?: "")
+            val token = field("SmartThings access token", "").apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            panel.addView(device); panel.addView(token)
+            panel.addView(actionButton("Save Samsung connection") {
+                val id = device.text.toString().trim()
+                val key = token.text.toString().trim()
+                if (id.isBlank()) {
+                    Toast.makeText(this, "Enter the SmartThings device ID.", Toast.LENGTH_SHORT).show()
+                } else {
+                    val edit = prefs.edit().putString("st_device", id)
+                    if (key.isNotBlank()) edit.putString("st_token", encrypt(key))
+                    edit.apply()
+                    token.setText("")
+                    Toast.makeText(this, "Connection settings saved.", Toast.LENGTH_SHORT).show()
+                }
+            })
+            panel.addView(actionButton("Forget Samsung connection") {
+                prefs.edit().remove("st_device").remove("st_token").apply()
+                device.setText(""); token.setText("")
+            })
             panel.addView(sectionTitle("ANDROID TV"))
             panel.addView(label("No TV connected", 14, MUTED))
             val ip = field("TV IP address", prefs.getString("tv_address", "") ?: "")
