@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
         top.addView(label("YOUR SPACE", 11, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(textButton("⋮", 24) { showLauncherMenu() })
         page.addView(top)
+        val depth = DepthLayout(this, prefs.getString("wallpaper_uri", null), prefs.getInt("wallpaper_dim", 160))
         val clockCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -144,11 +145,12 @@ class MainActivity : ComponentActivity() {
             textSize = prefs.getInt("clock_size", 96).toFloat()
         })
         clockCard.addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED).apply { gravity = Gravity.CENTER })
-        page.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        depth.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         widgetContainer = widgets
         restoreWidgets(widgets)
-        if (widgets.childCount > 0) page.addView(widgets)
+        if (widgets.childCount > 0) depth.addView(widgets)
+        page.addView(depth)
         val space = FrameLayout(this)
         space.addView(OrbitView(this), FrameLayout.LayoutParams(-1, -1))
         page.addView(space, LinearLayout.LayoutParams(-1, 0, 1f))
