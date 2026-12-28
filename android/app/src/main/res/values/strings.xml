@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Neelm</string>
-    <string name="neelm_accessibility_description">Allows Neelm to inspect visible Instagram controls and enter text into a focused field. Neelm does not send messages automatically.</string>
+    <string name="app_name">AI Assistant</string>
+    <string name="neelm_accessibility_description">Allows the assistant to inspect visible controls and enter text into a focused field only after the user enables the Android accessibility service. It does not send messages automatically.</string>
 </resources>
