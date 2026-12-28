@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12)) }
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         row.addView(TextView(this).apply {
-            text = title; textSize = 24f; typeface = Typeface.create("sans-serif-medium", 0); setTextColor(Color.WHITE)
+            text = title; textSize = 28f; typeface = Typeface.create("sans-serif-light", 0); setTextColor(Color.WHITE)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(textButton("⚙", 22) { showSettings() })
         wrap.addView(row)
@@ -722,7 +722,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun actionButton(text: String, action: () -> Unit) = TextView(this).apply {
         this.text = text; textSize = 14f; setTextColor(Color.WHITE); setPadding(dp(14), dp(13), dp(14), dp(13))
-        background = rounded(Color.rgb(22, 38, 58), 14)
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.rgb(17, 29, 48), Color.rgb(24, 42, 62))).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.argb(75, 110, 196, 220)) }
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         setOnClickListener { action() }
     }
