@@ -257,6 +257,18 @@ header,main{position:relative;z-index:1}
 #attachMenu{position:absolute;bottom:70px;left:8px;background:#202536;border:1px solid #555d78;border-radius:16px;padding:10px;z-index:5}
 #attachMenu[hidden]{display:none}
 </style>
+<style>
+.controls{position:relative;display:flex;align-items:center;gap:6px;height:58px;padding:0 6px;border-radius:29px;background:#101116;border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 16px rgba(255,255,255,.06);transition:box-shadow .2s,border-color .2s}
+.controls:focus-within,.controls.typing{border:1px solid rgba(160,180,255,.75);box-shadow:0 0 24px rgba(125,150,255,.35),inset 0 0 18px rgba(125,150,255,.18)}
+.controls input#msg{flex:1;min-width:0;height:44px;border:0;background:transparent;color:#F4F5FA;font:16px Inter,Arial,sans-serif;padding:0 6px;box-shadow:none}
+.controls input#msg::placeholder{color:#8D909E}
+.controls button#attach,.controls button#send{width:44px;height:44px;flex:none;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;padding:0}
+.controls button#attach{background:#22242D;color:#E6E7EE;box-shadow:none}
+.controls button#send{background:linear-gradient(135deg,#7DE3FF,#8F8CFF 55%,#D58CFF);box-shadow:0 0 16px rgba(143,140,255,.65);animation:neelmPulse 2s ease-out infinite}
+.controls.typing button#send{background:#AFC0FF;box-shadow:none;animation:none}
+@keyframes neelmPulse{from{box-shadow:0 0 16px rgba(143,140,255,.65)}to{box-shadow:0 0 0 12px rgba(143,140,255,0)}}
+@media(prefers-reduced-motion:reduce){.controls button#send{animation:none}}
+</style>
 </head>
 <body>
 <div id="avatarStage"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
@@ -274,8 +286,8 @@ header,main{position:relative;z-index:1}
  <div id="thinking"></div>
 
  <div class="controls">
-  <button id="attach" type="button" aria-label="Add attachment" aria-expanded="false">+</button><div id="attachMenu" hidden><button type="button" id="pickFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Choose file</button><input type="file" id="filePick" hidden></div><input id="msg" placeholder="Message..." autocomplete="off">
-  <button id="mic" onclick="listen()">🎙</button>
+  <button id="attach" type="button" aria-label="Add attachment" aria-expanded="false"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E6E7EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><div id="attachMenu" hidden><button type="button" id="pickFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Choose file</button><input type="file" id="filePick" hidden></div><input id="msg" placeholder="Message..." autocomplete="off">
+  
   <button id="send" onclick="send()" aria-label="Voice input">⚚</button>
  </div>
 
@@ -762,7 +774,7 @@ function listen() {
 
  recognition.onstart = () => {
   thinking.textContent = "Listening...";
-  document.getElementById("mic").textContent = "⏹";
+  sendButton.textContent="⏹";
  };
 
  recognition.onresult = e => {
@@ -776,7 +788,7 @@ function listen() {
 
  recognition.onend = () => {
   recognition = null;
-  document.getElementById("mic").textContent = "🎙";
+  updateBar();
   if (thinking.textContent === "Listening...") {
    thinking.textContent = "";
   }
@@ -807,11 +819,12 @@ const sendButton=document.getElementById("send");
 function updateBar(){
  const typing=!!msg.value.trim();
  bar.classList.toggle("typing",typing);
- sendButton.textContent=typing?"↑":"⚚";
+ sendButton.innerHTML=typing?'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B0D14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>':'<span style="font-size:28px;line-height:1;color:#0B0D14">⚚︎</span>';
  sendButton.setAttribute("aria-label",typing?"Send message":"Voice input");
 }
 msg.addEventListener("input",updateBar);
 sendButton.onclick=()=>{if(msg.value.trim())send();else listen();};
+updateBar();
 const attach=document.getElementById("attachMenu");
 document.getElementById("attach").onclick=()=>{
  attach.hidden=!attach.hidden;
