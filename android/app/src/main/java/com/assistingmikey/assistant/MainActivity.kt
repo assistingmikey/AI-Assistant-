@@ -116,17 +116,50 @@ class MainActivity : ComponentActivity() {
 
     private fun showHome() {
         activeTab = "home"; page.removeAllViews()
-        val clock = TextView(this).apply {
-            text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-            textSize = prefs.getInt("clock_size", 48).toFloat(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        page.setPadding(dp(18), dp(12), dp(18), dp(8))
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(label("YOUR SPACE", 11, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(textButton("⋮", 24) { showLauncherMenu() })
+        page.addView(top)
+        val clockCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(Color.argb(115, 24, 37, 61), 28)
+            setPadding(dp(16), dp(14), dp(16), dp(16))
         }
-        page.addView(textButton("⋮", 22) { showLauncherMenu() }.apply { contentDescription = "Launcher menu" })
-        page.addView(clock)
-        page.addView(label(java.text.SimpleDateFormat("EEE · dd MMM", Locale.getDefault()).format(java.util.Date()).uppercase(), 13, CYAN))
-        page.addView(actionButton("Ask or search anything") { showWebWorkspace() })
-        val orbit = OrbitView(this)
-        page.addView(orbit, LinearLayout.LayoutParams(-1, 0, 1f))
+        clockCard.addView(TextView(this).apply {
+            text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+            textSize = prefs.getInt("clock_size", 48).toFloat()
+            gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        })
+        clockCard.addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED).apply { gravity = Gravity.CENTER })
+        page.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        val widgets = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        widgetContainer = widgets
+        restoreWidgets(widgets)
+        if (widgets.childCount > 0) page.addView(widgets)
+        val space = FrameLayout(this)
+        space.addView(OrbitView(this), FrameLayout.LayoutParams(-1, -1))
+        page.addView(space, LinearLayout.LayoutParams(-1, 0, 1f))
+        val dock = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; background = rounded(Color.argb(140, 22, 32, 52), 26)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        val apps = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL)
+            .filter { it.activityInfo.packageName != packageName }.distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }.take(3)
+        apps.forEach { info ->
+            val item = ImageView(this).apply {
+                setImageDrawable(info.loadIcon(packageManager)); scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                contentDescription = info.loadLabel(packageManager).toString()
+                setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
+            }
+            dock.addView(item, LinearLayout.LayoutParams(0, dp(54), 1f))
+        }
+        dock.addView(textButton("▦", 24) { showApps() }.apply { contentDescription = "All apps" }, LinearLayout.LayoutParams(0, dp(54), 1f))
+        page.addView(dock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         val heart = FrameLayout(this).apply {
             contentDescription = "Open AI workspace"
             setOnClickListener { showWebWorkspace() }
@@ -134,6 +167,27 @@ class MainActivity : ComponentActivity() {
         heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
         page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 94))))
     }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (activeTab == "home") {
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = ev.rawX - swipeX; val dy = ev.rawY - swipeY
+                    if (dy < -dp(70) && kotlin.math.abs(dx) < -dy * .65f) {
+                        val cancel = android.view.MotionEvent.obtain(ev)
+                        cancel.action = android.view.MotionEvent.ACTION_CANCEL
+                        super.dispatchTouchEvent(cancel); cancel.recycle()
+                        showApps(); return true
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private var swipeX = 0f
+    private var swipeY = 0f
 
     private inner class OrbitView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
