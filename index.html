@@ -346,7 +346,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  <div id="thinking"></div>
 
  <div class="controls">
-  <button id="attach" type="button" aria-label="Add attachment" aria-expanded="false"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E6E7EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><div id="attachMenu" hidden><button type="button" id="pickFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Choose file</button><input type="file" id="filePick" accept="image/*,.pdf,.txt,.md,.csv,.json" hidden></div><input id="msg" placeholder="Message..." autocomplete="off">
+  <button id="attach" type="button" aria-label="Add attachment" aria-expanded="false"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E6E7EE" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button><div id="attachMenu" hidden><button type="button" id="pickFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Choose file</button><button type="button" id="clearFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Remove attachment</button><input type="file" id="filePick" accept="image/*,.pdf,.txt,.md,.csv,.json" hidden></div><input id="msg" placeholder="Message..." autocomplete="off">
   
   <button id="send" type="button" aria-label="Voice input">⚚</button>
  </div>
@@ -1175,6 +1175,12 @@ document.getElementById("attach").onclick=()=>{
  document.getElementById("attach").setAttribute("aria-expanded",String(!attach.hidden));
 };
 document.getElementById("pickFile").onclick=()=>document.getElementById("filePick").click();
+document.getElementById("clearFile").onclick=()=>{
+ pendingAttachment=null;
+ document.getElementById("filePick").value="";
+ thinking.textContent="Attachment removed.";
+ attach.hidden=true;document.getElementById("attach").setAttribute("aria-expanded","false");
+};
 document.getElementById("filePick").onchange=e=>{
  const file=e.target.files && e.target.files[0];
  if(file){
