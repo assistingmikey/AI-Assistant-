@@ -115,7 +115,22 @@ class MainActivity : ComponentActivity() {
         }
         space = Space3D(this)
         root.addView(space, FrameLayout.LayoutParams(-1, -1))
-        page.setOnLongClickListener { if (activeTab == "home") { showLauncherMenu(); true } else false }
+        page.setOnTouchListener(object : View.OnTouchListener {
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            var x = 0f; var y = 0f
+            val hold = Runnable { if (activeTab == "home") showLauncherMenu() }
+            override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        x = e.rawX; y = e.rawY
+                        if (activeTab == "home") handler.postDelayed(hold, 900L)
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(e.rawX-x)+kotlin.math.abs(e.rawY-y)>dp(12)) handler.removeCallbacks(hold)
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(hold)
+                }
+                return true
+            }
+        })
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
     }
@@ -403,6 +418,12 @@ class MainActivity : ComponentActivity() {
                 android.view.MotionEvent.ACTION_DOWN -> { swipeX = ev.rawX; swipeY = ev.rawY; onOrbit = false }
                 android.view.MotionEvent.ACTION_UP -> {
                     val dx = ev.rawX - swipeX; val dy = ev.rawY - swipeY
+                    if (homePage == 0 && !onOrbit && swipeY < dp(48) && dy > dp(90) && kotlin.math.abs(dx) < dy * .7f) {
+                        val cancel = android.view.MotionEvent.obtain(ev)
+                        cancel.action = android.view.MotionEvent.ACTION_CANCEL
+                        super.dispatchTouchEvent(cancel); cancel.recycle()
+                        Shade.show(this); return true
+                    }
                     if (!onOrbit && kotlin.math.abs(dx) > dp(75) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) {
                         val next = (homePage + if (dx < 0) 1 else -1).coerceIn(-2, 2)
                         if (next != homePage) {
