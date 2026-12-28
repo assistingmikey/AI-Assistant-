@@ -1,0 +1,59 @@
+name: Build upstream Tauri Android APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".gitmodules"
+      - "upstream/jarvis"
+      - "patches/**"
+      - "scripts/**"
+      - ".github/workflows/build-tauri-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source and pinned upstream submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Rust Android and WebAssembly targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, wasm32-unknown-unknown
+
+      - name: Apply staged integration patches
+        run: node scripts/apply-upstream-patches.mjs
+
+      - name: Install upstream dependencies
+        working-directory: upstream/jarvis/jarvis-studio-gui
+        run: npm ci
+
+      - name: Build debug APK
+        working-directory: upstream/jarvis/jarvis-studio-gui
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: npx tauri android build --debug --apk --target aarch64
+
+      - name: Upload validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-tauri-android-debug
+          path: upstream/jarvis/jarvis-studio-gui/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
