@@ -842,7 +842,7 @@ async function send() {
  add("user",text);
 
    // BASIC INSTAGRAM ON-SCREEN CONTROLS (typing only; never auto-send)
-  const chatMatch=text.match(/^(?:open instagram and )?open\s+(.+?)['’]s\s+chat\s+and\s+(?:text|type|write)\s+(?:them\s+)?(?:this(?:\s*[:,-]\s*|\s+))?(.+)$/i);
+  const chatMatch=text.match(/^(?:neelm[, ]+)?(?:open instagram and )?open\s+(.+?)['’]s\s+chat\s+and\s+(?:text|type|write)\s+(?:them\s+)?(?:this(?:\s*[:,-]\s*|\s+))?(.+)$/i);
   if(chatMatch){
    const clean=value=>value.trim().replace(/^[\"'“”]|[\"'“”]$/g,"").trim();
    const person=clean(chatMatch[1]),words=clean(chatMatch[2]);
