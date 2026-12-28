@@ -37,3 +37,49 @@ boundary.
 4. Verify attachments, permissions, wake word and operator behavior on a physical phone.
 5. Verify PC and TV separately; do not infer success from a phone-only build.
 6. Review app identity and update/signing compatibility before any production switch.
+
+
+## Full access implementation map (source review)
+
+The pinned Android source already has a health endpoint, so the first implementation
+should build on it rather than invent a second permission framework.
+
+| User-facing control | Existing native source | UI action / limitation |
+|---|---|---|
+| Microphone | Runtime RECORD_AUDIO permission; wake-word foreground service | Request at point of use; show granted/denied state. |
+| Calendar | READ_CALENDAR + WRITE_CALENDAR | Use the existing calendar permission request; allow the insert-picker fallback when declined. |
+| Accessibility | Android AccessibilityService enabled state | Open Android Accessibility Settings; Android requires the user to enable the service there. |
+| Notification access | Notification-listener enabled state | Open the system notification-listener settings; this is separate from ordinary notification permission. |
+| Notifications | POST_NOTIFICATIONS / NotificationManagerCompat | Request the runtime notification permission on supported Android versions. |
+| Camera | CAMERA runtime permission | Request only when a camera feature is used. |
+| Contacts | READ_CONTACTS | Request only for contact lookup features. |
+| SMS / calls | SEND_SMS and CALL_PHONE | Keep separate and feature-scoped; never bundle them into a blanket grant. |
+| Overlay | SYSTEM_ALERT_WINDOW | Open the Android special-access screen; user enables it manually. |
+| Battery/background | Battery exemption and background-restricted status | Show status and explain the Android settings route; do not claim a guarantee of background execution. |
+
+The current native `health_status` response reports microphone, calendar,
+accessibility, notification-listener access and notification permission, plus battery
+exemption and background restriction. It does **not** yet report every manifest
+permission above. Therefore the Full access screen must distinguish **Granted**,
+**Needs system approval**, **Not requested**, and **Not applicable**; it must not
+pretend an unreported permission is granted.
+
+### UI integration decision
+
+- Add a dedicated **Full access** destination in the mobile Settings index.
+- Reuse the existing native permission request / Android Settings bridge methods.
+- Refresh `health_status` when returning from Android Settings so the status reflects
+  the actual OS state.
+- Group permissions by capability and explain why each is needed.
+- Do not add an "enable everything" action. Android special permissions require
+  individual user action, and optional permissions must remain optional.
+- Keep the existing **Check my setup** diagnostic page; Full access is a separate,
+  user-directed permission manager, not a duplicate health dashboard.
+
+### Port order
+
+1. Expand the native health snapshot only for permissions that the app actually uses.
+2. Add typed platform bridge methods for any missing settings destinations.
+3. Add the Full access Settings page and wire each row to its exact native action.
+4. Add tests for status mapping, denied permissions, and returning from system settings.
+5. Verify on a physical Android device before advertising any permission as working.
