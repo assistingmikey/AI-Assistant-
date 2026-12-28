@@ -67,3 +67,16 @@ if (!manifest.includes('android:name=".HomeActivity"')) {
 }
 console.log("Applied native Android HOME launcher patch.");
 
+const gradlePath = path.resolve("upstream/jarvis/jarvis-studio-gui/src-tauri/gen/android/app/build.gradle.kts");
+let gradle = fs.readFileSync(gradlePath, "utf8");
+const oldApplicationId = 'applicationId = "com.jarvis.app"';
+const newApplicationId = 'applicationId = "com.assistingmikey.assistant"';
+if (gradle.includes(oldApplicationId)) {
+  gradle = gradle.replace(oldApplicationId, newApplicationId);
+} else if (!gradle.includes(newApplicationId)) {
+  throw new Error("App identity patch: expected Android applicationId was not found.");
+}
+fs.writeFileSync(gradlePath, gradle);
+console.log("Applied standalone application ID: com.assistingmikey.assistant.");
+
+
