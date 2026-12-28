@@ -36,6 +36,9 @@ jobs:
         with:
           targets: aarch64-linux-android, wasm32-unknown-unknown
 
+      - name: Apply staged integration patches
+        run: node scripts/apply-upstream-patches.mjs
+
       - name: Install upstream dependencies
         working-directory: upstream/jarvis/jarvis-studio-gui
         run: npm ci
