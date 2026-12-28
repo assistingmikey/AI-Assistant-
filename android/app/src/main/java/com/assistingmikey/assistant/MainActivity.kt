@@ -202,7 +202,7 @@ class MainActivity : ComponentActivity() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), PackageManager.MATCH_ALL
         ).filter { it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
-            .sortedBy { it.loadLabel(packageManager).toString() }.take(6)
+            .sortedBy { it.loadLabel(packageManager).toString() }.take(prefs.getInt("orbit_count", 6).coerceIn(3, 8))
         private val icons = apps.map { it.loadIcon(packageManager) }
         private val points = mutableListOf<Pair<Float, Float>>()
         
