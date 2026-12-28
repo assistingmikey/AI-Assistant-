@@ -286,6 +286,10 @@ body > .controls #send{display:flex!important;visibility:visible!important;opaci
 body > .controls #send svg,body > .controls #send span{pointer-events:none}
 .workspace>.conversation{padding-bottom:76px!important}
 </style>
+<style>
+#voiceStatus{position:fixed;left:12px;right:12px;z-index:1001;text-align:center;color:white;background:#202536;border-radius:12px;padding:6px;font:13px Arial;pointer-events:none}
+#voiceStatus:empty{display:none}
+</style>
 </head>
 <body>
 <div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
@@ -777,7 +781,7 @@ function listen() {
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
  if (!SpeechRecognition) {
-  thinking.textContent = "Voice input is unavailable here. Open Neelm in Chrome and allow microphone access.";
+  reportVoice("Voice input unavailable here. Open Neelm in Chrome and allow microphone access.");
   return;
  }
 
@@ -793,7 +797,7 @@ function listen() {
  recognition.continuous = false;
 
  recognition.onstart = () => {
-  thinking.textContent = "Listening...";
+  reportVoice("Listening…"); thinking.textContent = "Listening...";
   sendButton.dataset.mode="listening"; sendButton.textContent="⏹";
  };
 
@@ -803,18 +807,19 @@ function listen() {
  };
 
  recognition.onerror = e => {
-  thinking.textContent = "Microphone: " + e.error;
+  reportVoice("Microphone: " + e.error + ". Check site microphone permission."); thinking.textContent = "Microphone: " + e.error;
  };
 
  recognition.onend = () => {
   recognition = null;
   sendButton.dataset.mode=""; updateBar();
+  if(voiceStatus.textContent==="Listening…")reportVoice("");
   if (thinking.textContent === "Listening...") {
    thinking.textContent = "";
   }
  };
 
- try { recognition.start(); } catch(e) { recognition=null; thinking.textContent="Could not start microphone: "+e.message; sendButton.dataset.mode=""; updateBar(); }
+ try { recognition.start(); } catch(e) { recognition=null; reportVoice("Could not start microphone: "+e.message); thinking.textContent="Could not start microphone: "+e.message; sendButton.dataset.mode=""; updateBar(); }
 }
 
 function clearChat() {
@@ -837,11 +842,17 @@ function newChat() {
 const bar=document.querySelector(".controls");
 // Keep interactive controls outside the transformed 3D scene.
 document.body.appendChild(bar);
+const voiceStatus=document.createElement("div");
+voiceStatus.id="voiceStatus"; voiceStatus.setAttribute("role","status");
+document.body.appendChild(voiceStatus);
+const reportVoice=(message)=>{voiceStatus.textContent=message;};
+
 const menu=document.getElementById("attachMenu");
 function fitComposer(){
  const vv=window.visualViewport;
  const inset=vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
  bar.style.bottom=(12+inset)+"px";
+ voiceStatus.style.bottom=(80+inset)+"px";
 }
 window.addEventListener("resize",fitComposer);
 if(window.visualViewport){visualViewport.addEventListener("resize",fitComposer);visualViewport.addEventListener("scroll",fitComposer);}
