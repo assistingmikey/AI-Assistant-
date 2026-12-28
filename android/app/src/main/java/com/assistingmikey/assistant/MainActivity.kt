@@ -90,16 +90,7 @@ class MainActivity : ComponentActivity() {
     private fun buildShell() {
         root = FrameLayout(this)
         val wallpaper = prefs.getString("wallpaper_uri", null)
-        if (wallpaper.isNullOrBlank()) {
-            val palettes = listOf(
-                intArrayOf(0xff10152e.toInt(), 0xff182f50.toInt(), 0xff050914.toInt()),
-                intArrayOf(0xff30154e.toInt(), 0xff632d83.toInt(), 0xff0b0a21.toInt()),
-                intArrayOf(0xff082c3b.toInt(), 0xff087a86.toInt(), 0xff061523.toInt()),
-                intArrayOf(0xff3c1526.toInt(), 0xff9a412d.toInt(), 0xff170d1a.toInt()))
-            val preset = prefs.getInt("preset_wallpaper", 0).coerceIn(0, 3)
-            if (preset == 0) Polish.background(root)
-            else root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, palettes[preset])
-        }
+        if (wallpaper.isNullOrBlank()) Polish.background(root)
         if (!wallpaper.isNullOrBlank()) {
             try {
                 root.addView(ImageView(this).apply {
@@ -584,18 +575,11 @@ class MainActivity : ComponentActivity() {
     private fun showCoolShyt() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
         val dialog = android.app.Dialog(this)
-        val colors = listOf(
-            "Midnight" to intArrayOf(0xff10152e.toInt(), 0xff182f50.toInt(), 0xff050914.toInt()),
-            "Neon violet" to intArrayOf(0xff30154e.toInt(), 0xff632d83.toInt(), 0xff0b0a21.toInt()),
-            "Ocean" to intArrayOf(0xff082c3b.toInt(), 0xff087a86.toInt(), 0xff061523.toInt()),
-            "Ember" to intArrayOf(0xff3c1526.toInt(), 0xff9a412d.toInt(), 0xff170d1a.toInt()))
         panel.addView(label("Wallpapers", 18, Color.WHITE))
-        colors.forEachIndexed { index, entry ->
-            panel.addView(actionButton(entry.first) {
-                prefs.edit().remove("wallpaper_uri").putInt("preset_wallpaper", index).apply()
-                dialog.dismiss(); buildShell(); showHome()
-            }.apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, entry.second) })
-        }
+        panel.addView(actionButton("Choose wallpaper from gallery") {
+            dialog.dismiss()
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), REQ_WALLPAPER)
+        })
         panel.addView(label("System sounds", 18, Color.WHITE))
         listOf("Ringtone" to 1, "Notification" to 2, "Alarm" to 4).forEach { (name, type) ->
             panel.addView(actionButton("Choose " + name) {
