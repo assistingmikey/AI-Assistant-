@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>⚚ Neelm · v25</title>
+<title>⚚ Neelm · v26</title>
 <style>
 *{box-sizing:border-box}
 body{
@@ -295,7 +295,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 <div id="avatarStage"><img id="conceptAvatar" src="assets/neelm-concept.svg" alt="Animated anime character concept"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
 <header>
  <h3>⚚ Neelm</h3>
- <div class="headActions"><span class="status" id="status">● ONLINE · v25</span></div>
+ <div class="headActions"><span class="status" id="status">● ONLINE · v26</span></div>
 </header>
 
 
@@ -770,7 +770,7 @@ async function send() {
  } finally {
   busy = false;
   thinking.textContent = "";
-  status.textContent = "● ONLINE · v25";
+  status.textContent = "● ONLINE · v26";
   document.getElementById("send").disabled = false;
  }
 }
@@ -888,5 +888,6 @@ msg.addEventListener("keydown",e => {
 
 render();
 </script>
+<script type="module" src="assets/neelm-3d.js"></script>
 </body>
 </html>
