@@ -53,7 +53,7 @@ class Space3D(context: Context) : View(context) {
             val k = 2.2f / (2.2f + z)
             paint.color = Color.argb((110 - z * 80).toInt().coerceIn(20, 200), 215, 232, 255)
             c.drawCircle(width / 2f + x * k * width * .55f, height * .5f + p[1] * k * width * .55f,
-                k * k * resources.displayMetrics.density * 1.3f, paint)
+                k * k * resources.displayMetrics.density * 0.55f, paint)
         }
         postInvalidateOnAnimation()
     }
