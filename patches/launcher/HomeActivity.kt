@@ -41,6 +41,7 @@ class HomeActivity : Activity() {
   private var apps: List<LaunchableApp> = emptyList()
 
   private data class LaunchableApp(val label: String, val packageName: String)
+  private enum class AssistantState { IDLE, LISTENING, THINKING, SPEAKING }
 
   private val clockTick = object : Runnable {
     override fun run() {
@@ -78,14 +79,14 @@ class HomeActivity : Activity() {
 
   private fun setAssistantState(rawState: String, message: String = "") {
     val state = when (rawState.lowercase(Locale.ROOT)) {
-      "listening" -> LivingLightformView.State.LISTENING
-      "thinking" -> LivingLightformView.State.THINKING
-      "speaking" -> LivingLightformView.State.SPEAKING
-      else -> LivingLightformView.State.IDLE
+      "listening" -> AssistantState.LISTENING
+      "thinking" -> AssistantState.THINKING
+      "speaking" -> AssistantState.SPEAKING
+      else -> AssistantState.IDLE
     }
     lightform.state = state
     speechOverlay.text = message
-    speechOverlay.visibility = if (state == LivingLightformView.State.SPEAKING && message.isNotBlank()) View.VISIBLE else View.GONE
+    speechOverlay.visibility = if (state == AssistantState.SPEAKING && message.isNotBlank()) View.VISIBLE else View.GONE
     lightform.invalidate()
   }
 
@@ -413,8 +414,7 @@ class HomeActivity : Activity() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val bounds = RectF()
     private var phase = 0f
-    enum class State { IDLE, LISTENING, THINKING, SPEAKING }
-    var state: State = State.IDLE
+    var state: AssistantState = AssistantState.IDLE
 
     init {
       importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -427,10 +427,10 @@ class HomeActivity : Activity() {
       val scale = (height.coerceAtMost(width) * 0.37f)
       phase += 0.018f
       val breathe = when (state) {
-        State.IDLE -> 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f
-        State.LISTENING -> 1f + kotlin.math.sin((phase * 2.8f).toDouble()).toFloat() * 0.075f
-        State.THINKING -> 1f + kotlin.math.sin((phase * 1.5f).toDouble()).toFloat() * 0.045f
-        State.SPEAKING -> 1f + kotlin.math.sin((phase * 4.2f).toDouble()).toFloat() * 0.095f
+        AssistantState.IDLE -> 1f + kotlin.math.sin(phase.toDouble()).toFloat() * 0.035f
+        AssistantState.LISTENING -> 1f + kotlin.math.sin((phase * 2.8f).toDouble()).toFloat() * 0.075f
+        AssistantState.THINKING -> 1f + kotlin.math.sin((phase * 1.5f).toDouble()).toFloat() * 0.045f
+        AssistantState.SPEAKING -> 1f + kotlin.math.sin((phase * 4.2f).toDouble()).toFloat() * 0.095f
       }
 
       // A soft pool of light behind the form.
@@ -456,7 +456,7 @@ class HomeActivity : Activity() {
           cubicTo(cx - w * 0.98f, cy + h * 0.16f, cx - w * 0.2f, cy - h * 0.34f, cx + w * 0.48f, cy - h * 0.22f)
         }
         ribbon.strokeWidth = dp(if (i == 0) 2 else 1).toFloat() + (i * 0.22f)
-        ribbon.alpha = (if (state == State.SPEAKING) 205 else if (state == State.LISTENING) 190 else 150) + i * 12
+        ribbon.alpha = (if (state == AssistantState.SPEAKING) 205 else if (state == AssistantState.LISTENING) 190 else 150) + i * 12
         ribbon.shader = SweepGradient(
           cx, cy,
           intArrayOf(
@@ -472,13 +472,13 @@ class HomeActivity : Activity() {
       ribbon.shader = null
 
       // Tiny light fragments orbit the ribbons, keeping the centre visually open.
-      val fragmentCount = if (state == State.THINKING) 11 else 7
+      val fragmentCount = if (state == AssistantState.THINKING) 11 else 7
       for (i in 0 until fragmentCount) {
-        val angle = phase * (if (state == State.THINKING) 0.9f else 0.45f + i * 0.035f) + i * (Math.PI.toFloat() * 2f / fragmentCount)
+        val angle = phase * (if (state == AssistantState.THINKING) 0.9f else 0.45f + i * 0.035f) + i * (Math.PI.toFloat() * 2f / fragmentCount)
         val radius = scale * (0.82f + 0.08f * kotlin.math.sin((phase * 1.7f + i).toDouble()).toFloat())
         val x = cx + kotlin.math.cos(angle.toDouble()).toFloat() * radius
         val y = cy + kotlin.math.sin(angle.toDouble()).toFloat() * radius * 0.52f
-        fill.color = if (state == State.LISTENING) Color.rgb(111, 245, 220) else if (state == State.SPEAKING) Color.rgb(226, 190, 255) else if (i % 2 == 0) Color.rgb(128, 224, 255) else Color.rgb(191, 157, 255)
+        fill.color = if (state == AssistantState.LISTENING) Color.rgb(111, 245, 220) else if (state == AssistantState.SPEAKING) Color.rgb(226, 190, 255) else if (i % 2 == 0) Color.rgb(128, 224, 255) else Color.rgb(191, 157, 255)
         fill.alpha = 170
         canvas.drawCircle(x, y, dp(if (i % 3 == 0) 2 else 1).toFloat(), fill)
       }
