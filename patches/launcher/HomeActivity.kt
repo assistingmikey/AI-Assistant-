@@ -159,6 +159,7 @@ class HomeActivity : Activity() {
       ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
     ))
     showHomeContent()
+    applyWallpaper()
 
     val drawerButton = TextView(this).apply {
       text = "All apps  ·  ${apps.size}"
@@ -170,16 +171,103 @@ class HomeActivity : Activity() {
       setOnClickListener { showDrawer() }
     }
     root.addView(drawerButton, matchWrap())
+    val customize = text("CUSTOMIZE  ·  LAYOUT  ·  WALLPAPER", 11f, Color.rgb(180, 201, 231), true)
+    customize.setPadding(0, dp(12), 0, dp(2))
+    customize.setOnClickListener { showCustomization() }
+    root.addView(customize, matchWrap())
     setContentView(root)
+  }
+
+  private fun showCustomization() {
+    content.removeAllViews()
+    val prefs = getSharedPreferences("launcher_custom", MODE_PRIVATE)
+    val title = text("Make it yours", 23f, Color.WHITE, true)
+    title.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+    content.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+    val subtitle = text("Your home screen, your rules.", 12f, Color.rgb(157, 175, 202))
+    subtitle.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+    content.addView(subtitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)))
+
+    fun option(label: String, value: String, action: () -> Unit) {
+      val row = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        background = panel(18)
+        setPadding(dp(14), 0, dp(14), 0)
+        isClickable = true
+        setOnClickListener { action() }
+      }
+      row.addView(text(label, 14f, Color.WHITE).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL },
+        LinearLayout.LayoutParams(0, dp(54), 1f))
+      row.addView(text(value, 13f, Color.rgb(143, 205, 255), true), LinearLayout.LayoutParams(dp(104), dp(54)))
+      content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)).apply { bottomMargin = dp(9) })
+    }
+
+    option("App grid columns", prefs.getInt("columns", 4).toString()) {
+      val current = prefs.getInt("columns", 4)
+      prefs.edit().putInt("columns", if (current >= 6) 3 else current + 1).apply()
+      showCustomization()
+    }
+    option("App icon size", "${prefs.getInt("icon_size", 42)} dp") {
+      val current = prefs.getInt("icon_size", 42)
+      prefs.edit().putInt("icon_size", if (current >= 63) 35 else current + 7).apply()
+      showCustomization()
+    }
+    option("Favourites row", if (prefs.getBoolean("show_favourites", true)) "Visible" else "Hidden") {
+      prefs.edit().putBoolean("show_favourites", !prefs.getBoolean("show_favourites", true)).apply()
+      showCustomization()
+    }
+    option("Choose wallpaper", "Browse") {
+      val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "image/*"
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+      }
+      startActivityForResult(picker, 701)
+    }
+    option("Reset appearance", "Reset") {
+      prefs.edit().clear().apply()
+      root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        intArrayOf(Color.rgb(8, 12, 21), Color.rgb(17, 25, 40), Color.rgb(8, 12, 21)))
+      showCustomization()
+    }
+    val back = text("←  Back to home", 14f, Color.rgb(185, 205, 235), true)
+    back.setOnClickListener { showHomeContent() }
+    content.addView(back, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+  }
+
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    super.onActivityResult(requestCode, resultCode, data)
+    if (requestCode == 701 && resultCode == RESULT_OK) {
+      val uri = data?.data ?: return
+      try {
+        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        getSharedPreferences("launcher_custom", MODE_PRIVATE).edit().putString("wallpaper_uri", uri.toString()).apply()
+        applyWallpaper()
+      } catch (_: Exception) {
+        Toast.makeText(this, "Wallpaper couldn't be applied", Toast.LENGTH_SHORT).show()
+      }
+    }
+  }
+
+  private fun applyWallpaper() {
+    val saved = getSharedPreferences("launcher_custom", MODE_PRIVATE).getString("wallpaper_uri", null) ?: return
+    try {
+      val stream = contentResolver.openInputStream(android.net.Uri.parse(saved)) ?: return
+      val bitmap = android.graphics.BitmapFactory.decodeStream(stream)
+      stream.close()
+      if (bitmap != null) root.background = android.graphics.drawable.BitmapDrawable(resources, bitmap)
+    } catch (_: Exception) { }
   }
 
   private fun showHomeContent() {
     content.removeAllViews()
-    val label = text("FAVOURITES", 11f, Color.rgb(142, 160, 188), true)
-    label.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-    content.addView(label, LinearLayout.LayoutParams(
-      ViewGroup.LayoutParams.MATCH_PARENT, dp(34)
-    ))
+    val showFavourites = getSharedPreferences("launcher_custom", MODE_PRIVATE).getBoolean("show_favourites", true)
+    if (showFavourites) {
+      val label = text("FAVOURITES", 11f, Color.rgb(142, 160, 188), true)
+      label.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+      content.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+    }
     val favourites = apps.filter {
       it.packageName in listOf(
         "com.android.chrome", "com.google.android.youtube",
@@ -187,7 +275,7 @@ class HomeActivity : Activity() {
         "com.google.android.apps.maps", "com.android.settings"
       )
     }.take(8)
-    addAppGrid(favourites.ifEmpty { apps.take(8) })
+    if (showFavourites) addAppGrid(favourites.ifEmpty { apps.take(8) })
   }
 
   private fun showDrawer() {
@@ -239,7 +327,8 @@ class HomeActivity : Activity() {
 
   private fun addAppGrid(items: List<LaunchableApp>, target: LinearLayout = content) {
     items.forEachIndexed { index, app ->
-      if (index % 4 == 0) {
+      val columns = getSharedPreferences("launcher_custom", MODE_PRIVATE).getInt("columns", 4).coerceIn(3, 6)
+      if (index % columns == 0) {
         target.addView(LinearLayout(this).apply {
           orientation = LinearLayout.HORIZONTAL
           tag = "launcher-row"
@@ -252,6 +341,7 @@ class HomeActivity : Activity() {
         setPadding(dp(3), dp(6), dp(3), dp(6))
         setOnClickListener { launchApp(app.packageName) }
       }
+      val iconSize = getSharedPreferences("launcher_custom", MODE_PRIVATE).getInt("icon_size", 42).coerceIn(32, 70)
       val appIcon = ImageView(this).apply {
         try {
           setImageDrawable(packageManager.getApplicationIcon(app.packageName))
@@ -260,7 +350,7 @@ class HomeActivity : Activity() {
         }
         scaleType = ImageView.ScaleType.FIT_CENTER
       }
-      cell.addView(appIcon, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+      cell.addView(appIcon, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply {
         bottomMargin = dp(5)
       })
       cell.addView(text(app.label, 10f, Color.rgb(226, 233, 245)).apply {
