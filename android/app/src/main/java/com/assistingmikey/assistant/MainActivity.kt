@@ -148,58 +148,162 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var homeEditing = false
+
     private fun showHome() {
         homePage = 0
         space?.visibility = View.VISIBLE
         activeTab = "home"; page.removeAllViews()
         page.requestApplyInsets()
-        page.addView(label(greeting(), 13, CYAN).apply { gravity = Gravity.CENTER })
-        val depth = DepthLayout(this, prefs.getString("wallpaper_uri", null), prefs.getInt("wallpaper_dim", 160))
-        val clockCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(16))
+        val canvas = FrameLayout(this)
+        page.addView(canvas, LinearLayout.LayoutParams(-1, 0, 1f))
+        val editing = homeEditing
+        val density = resources.displayMetrics.density
+        fun place(key: String, view: View, defaultW: Int, defaultH: Int, x: Float, y: Float) {
+            val wrapper = FrameLayout(this)
+            wrapper.addView(view, FrameLayout.LayoutParams(-1, -1))
+            val w = prefs.getInt("home_" + key + "_w", defaultW)
+            val h = prefs.getInt("home_" + key + "_h", defaultH)
+            val lp = FrameLayout.LayoutParams(dp(w), dp(h))
+            canvas.addView(wrapper, lp)
+            canvas.post {
+                val maxX = (canvas.width - lp.width).coerceAtLeast(0)
+                val maxY = (canvas.height - lp.height).coerceAtLeast(0)
+                lp.leftMargin = prefs.getInt("home_" + key + "_x", (maxX * x / density).toInt()).let { dp(it) }.coerceIn(0, maxX)
+                lp.topMargin = prefs.getInt("home_" + key + "_y", (maxY * y / density).toInt()).let { dp(it) }.coerceIn(0, maxY)
+                wrapper.layoutParams = lp
+            }
+            if (editing) {
+                wrapper.foreground = rounded(Color.TRANSPARENT, 12).apply { setStroke(dp(1), CYAN) }
+                val handle = TextView(this).apply {
+                    text = "⠿"; gravity = Gravity.CENTER; setTextColor(CYAN)
+                    background = rounded(Color.rgb(16, 30, 38), 10)
+                    contentDescription = "Move or resize " + key
+                }
+                wrapper.addView(handle, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.TOP or Gravity.END))
+                handle.setOnTouchListener(object : View.OnTouchListener {
+                    var sx = 0f; var sy = 0f; var ox = 0; var oy = 0; var moved = false
+                    override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
+                        val p = wrapper.layoutParams as FrameLayout.LayoutParams
+                        when (e.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                sx = e.rawX; sy = e.rawY; ox = p.leftMargin; oy = p.topMargin; moved = false
+                                v.parent.requestDisallowInterceptTouchEvent(true); return true
+                            }
+                            android.view.MotionEvent.ACTION_MOVE -> {
+                                val dx = e.rawX - sx; val dy = e.rawY - sy
+                                if (kotlin.math.abs(dx) + kotlin.math.abs(dy) > dp(5)) moved = true
+                                if (moved) {
+                                    p.leftMargin = (ox + dx).toInt().coerceIn(0, (canvas.width - p.width).coerceAtLeast(0))
+                                    p.topMargin = (oy + dy).toInt().coerceIn(0, (canvas.height - p.height).coerceAtLeast(0))
+                                    wrapper.layoutParams = p
+                                }; return true
+                            }
+                            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                                v.parent.requestDisallowInterceptTouchEvent(false)
+                                if (moved) prefs.edit().putInt("home_" + key + "_x", (p.leftMargin / density).toInt())
+                                    .putInt("home_" + key + "_y", (p.topMargin / density).toInt()).apply()
+                                else if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                                    val sizes = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+                                    val sw = SeekBar(this@MainActivity).apply { max = 520; progress = (p.width / density).toInt().coerceIn(80, 600) - 80 }
+                                    val sh = SeekBar(this@MainActivity).apply { max = 536; progress = (p.height / density).toInt().coerceIn(64, 600) - 64 }
+                                    sizes.addView(label("Width", 14, CYAN)); sizes.addView(sw)
+                                    sizes.addView(label("Height", 14, CYAN)); sizes.addView(sh)
+                                    android.app.AlertDialog.Builder(this@MainActivity).setTitle("Resize " + key).setView(sizes)
+                                        .setNegativeButton("Cancel", null).setPositiveButton("Apply") { _, _ ->
+                                            prefs.edit().putInt("home_" + key + "_w", sw.progress + 80)
+                                                .putInt("home_" + key + "_h", sh.progress + 64).apply()
+                                            showHome()
+                                        }.show()
+                                }
+                                return true
+                            }
+                        }; return false
+                    }
+                })
+            }
         }
-        clockCard.addView(TextView(this).apply {
-            text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
-            Glass.clock(this)
-            gravity = Gravity.CENTER
-            textSize = prefs.getInt("clock_size", 96).toFloat()
-        })
-        clockCard.addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED).apply { gravity = Gravity.CENTER })
-        depth.addView(clockCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
-        val widgets = FrameLayout(this)
-        widgets.minimumHeight = dp(1)
-        widgetContainer = widgets
-        restoreWidgets(widgets)
-        if (widgets.childCount > 0) depth.addView(widgets)
-        page.addView(depth)
-        val space = FrameLayout(this)
-        space.addView(OrbitView(this), FrameLayout.LayoutParams(-1, -1))
-        page.addView(space, LinearLayout.LayoutParams(-1, 0, 1f))
+        val screenW = (resources.displayMetrics.widthPixels / density).toInt() - 28
+        val clock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            addView(TextView(this@MainActivity).apply {
+                text = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+                Glass.clock(this); gravity = Gravity.CENTER
+                textSize = prefs.getInt("clock_size", 96).toFloat()
+            })
+            addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED))
+        }
+        place("clock", clock, screenW, 140, .5f, 0f)
+        val orbit = OrbitView(this)
+        place("orbit", orbit, screenW, 210, .5f, .38f)
         if (prefs.getBoolean("dock_visible", true)) {
             val dock = LinearLayout(this).apply { gravity = Gravity.CENTER; Glass.card(this, radius = 32, pad = 6) }
             dockPackages().forEach { info ->
-                val item = glassIcon(customIcon(info)).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    val inset = ((48 - appSize(info)).coerceAtLeast(0) / 2)
-                    setPadding(dp(inset), dp(inset), dp(inset), dp(inset))
-                    setOnLongClickListener { editApp(info) { showHome() }; true }
+                dock.addView(glassIcon(customIcon(info)).apply {
                     contentDescription = appLabel(info)
+                    setOnLongClickListener { editApp(info) { showHome() }; true }
                     setOnClickListener { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } }
-                }
-                dock.addView(item, LinearLayout.LayoutParams(0, dp(48), 1f))
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
-            if (prefs.getBoolean("dock_drawer", true)) dock.addView(textButton("▦", 22) { showApps() }.apply { contentDescription = "All apps" }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            if (dock.childCount > 0) page.addView(dock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            if (prefs.getBoolean("dock_drawer", true)) dock.addView(textButton("▦", 22) { showApps() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            place("dock", dock, screenW, 60, .5f, .73f)
         }
         val heart = FrameLayout(this).apply {
-            contentDescription = "Open AI workspace"
-            setOnClickListener { showAssistant() }
+            contentDescription = "Open AI workspace"; setOnClickListener { showAssistant() }
+            addView(HeartCoreView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
         }
-        heart.addView(HeartCoreView(this), FrameLayout.LayoutParams(-1, -1))
-        page.addView(heart, LinearLayout.LayoutParams(-1, dp(prefs.getInt("heart_height", 96))))
-        page.addView(textButton("🎙  Voice", 14) { listenOnce { showAssistant(); sendPrompt(it) } })
+        place("assistant", heart, screenW, prefs.getInt("heart_height", 96), .5f, .92f)
+        place("voice", textButton("🎙  Voice", 14) { listenOnce { showAssistant(); sendPrompt(it) } }, 110, 40, .5f, 1f)
+        val greeting = label(greeting(), 13, CYAN).apply { gravity = Gravity.CENTER }
+        place("greeting", greeting, screenW, 26, .5f, 0f)
+        // Keep existing widget positions in their own full-screen coordinate space.
+        restoreWidgets(canvas)
+        val apps = launchableApps()
+        val selected = prefs.getString("home_free_apps", "").orEmpty().split(",").filter { it.isNotBlank() }
+        selected.forEachIndexed { i, pkg ->
+            val info = apps.firstOrNull { it.activityInfo.packageName == pkg } ?: return@forEachIndexed
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                addView(glassIcon(customIcon(info)), LinearLayout.LayoutParams(dp(48), dp(48)))
+                addView(label(appLabel(info), 11, Color.WHITE))
+                setOnClickListener { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) } }
+                setOnLongClickListener { editApp(info) { showHome() }; true }
+            }
+            place("app_" + pkg, item, 80, 88, .1f + (i % 4) * .24f, .25f + (i / 4 % 4) * .16f)
+        }
+        if (editing) {
+            page.addView(actionButton("Done editing") { homeEditing = false; showHome() })
+        }
+    }
+
+    private fun chooseHomeApps() {
+        val all = launchableApps()
+        val selected = prefs.getString("home_free_apps", "").orEmpty().split(",").filter { it.isNotBlank() }.toMutableSet()
+        val checked = BooleanArray(all.size) { all[it].activityInfo.packageName in selected }
+        android.app.AlertDialog.Builder(this).setTitle("Home apps")
+            .setMultiChoiceItems(all.map { it.loadLabel(packageManager).toString() }.toTypedArray(), checked) { _, i, on ->
+                val pkg = all[i].activityInfo.packageName
+                if (on) selected.add(pkg) else selected.remove(pkg)
+            }.setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                prefs.edit().putString("home_free_apps", selected.joinToString(",")).apply()
+                homeEditing = true; showHome()
+            }.show()
+    }
+
+    private fun editHomeCanvas() {
+        homeEditing = true; showHome()
+        android.app.AlertDialog.Builder(this).setTitle("Edit home")
+            .setItems(arrayOf("Choose home apps", "Add widget", "Reset layout")) { _, i ->
+                when (i) {
+                    0 -> chooseHomeApps()
+                    1 -> { homePage = 0; pickWidget() }
+                    2 -> {
+                        val editor = prefs.edit()
+                        prefs.all.keys.filter { it.startsWith("home_") && it != "home_free_apps" }.forEach { editor.remove(it) }
+                        editor.apply(); showHome()
+                    }
+                }
+            }.setNegativeButton("Move items", null).show()
     }
 
     // Five launcher pages: two editable spaces on either side of the main home.
@@ -294,6 +398,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (activeTab == "home" && homeEditing) return super.dispatchTouchEvent(ev)
         if (activeTab == "home" && !onOrbit) space?.swipe(ev)
         if (activeTab == "home") {
             when (ev.actionMasked) {
@@ -634,7 +739,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 0, 0, dp(12))
         })
         val dialog = android.app.Dialog(this)
-        listOf("Settings" to { showSettings() }, "Add widgets" to { pickWidget() }, "Edit launcher" to { showCustomize() }, "All apps" to { showApps() }, "Manage widgets" to { if (homePage == 0) editHomeWidgets() else editExtraPage(homePage) }).forEach { (title, action) ->
+        listOf("Settings" to { showSettings() }, "Add widgets" to { pickWidget() }, "Edit launcher" to { if (homePage == 0) editHomeCanvas() else editExtraPage(homePage) }, "Customize settings" to { showCustomize() }, "All apps" to { showApps() }, "Manage widgets" to { if (homePage == 0) editHomeWidgets() else editExtraPage(homePage) }).forEach { (title, action) ->
             panel.addView(actionButton(title) { dialog.dismiss(); action() })
         }
         dialog.setContentView(panel)
