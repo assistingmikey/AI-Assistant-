@@ -127,6 +127,22 @@ class MainActivity : ComponentActivity() {
         return wrap
     }
 
+    private var lastGreeting = 0L
+    private fun greeting(): String {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val period = when (hour) { in 5..11 -> "morning"; in 12..16 -> "afternoon"; else -> "evening" }
+        val assistant = prefs.getString("assistant_name", "Neelm").orEmpty().ifBlank { "Neelm" }
+        return "Good $period, ${displayName()}. $assistant, in service."
+    }
+    private fun greetOnce() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastGreeting != 0L && now - lastGreeting < 60000) return
+        if (prefs.getBoolean("greeting_voice", true) && ttsReady) {
+            lastGreeting = now
+            tts?.speak(greeting(), TextToSpeech.QUEUE_FLUSH, null, "greeting")
+        }
+    }
+
     private fun showHome() {
         space?.visibility = View.VISIBLE
         activeTab = "home"; page.removeAllViews()
@@ -135,6 +151,7 @@ class MainActivity : ComponentActivity() {
         top.addView(label("YOUR SPACE", 11, CYAN), LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(textButton("⋮", 24) { showLauncherMenu() })
         page.addView(top)
+        page.addView(label(greeting(), 13, CYAN).apply { gravity = Gravity.CENTER })
         val depth = DepthLayout(this, prefs.getString("wallpaper_uri", null), prefs.getInt("wallpaper_dim", 160))
         val clockCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -384,6 +401,7 @@ class MainActivity : ComponentActivity() {
         setContentView(stage)
         web.loadUrl("https://assistingmikey.github.io/AI-Assistant-/")
         entry.startEntry()
+        greetOnce()
     }
 
     private fun exitWorkspace() {
@@ -676,7 +694,23 @@ class MainActivity : ComponentActivity() {
             info("Activities", "Activity history is not available in this build.")
         }
         menuItem("Tasks") { info("Tasks", "Task scheduling is not available in this build.") }
-        menuItem("PC & TV") { info("PC & TV", "Device pairing is not available in this build.") }
+        menuItem("Remote PC & TV") {
+            val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(12), dp(20), dp(12)) }
+            panel.addView(sectionTitle("PC"))
+            panel.addView(label("No PC paired • Windows companion required", 14, MUTED))
+            panel.addView(sectionTitle("ANDROID TV"))
+            panel.addView(label("No TV connected", 14, MUTED))
+            val ip = field("TV IP address", prefs.getString("tv_address", "") ?: "")
+            panel.addView(ip)
+            panel.addView(actionButton("Save TV address") {
+                prefs.edit().putString("tv_address", ip.text.toString().trim()).apply()
+                Toast.makeText(this, "Address saved; pairing is not implemented yet.", Toast.LENGTH_SHORT).show()
+            })
+            panel.addView(sectionTitle("GOOGLE CAST"))
+            panel.addView(label("Cast discovery and playback controls are not connected yet.", 14, MUTED))
+            android.app.AlertDialog.Builder(this).setTitle("Remote PC & TV")
+                .setView(ScrollView(this).apply { addView(panel) }).setPositiveButton("Close", null).show()
+        }
         menuItem("Phone controls") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
         }
@@ -700,6 +734,11 @@ class MainActivity : ComponentActivity() {
             adapter = darkAdapter(listOf("Use my name", "Call me Sir", "Sir + my name"))
             setSelection(prefs.getInt("address_mode", 0).coerceIn(0, 2))
         }; content.addView(address)
+        content.addView(sectionTitle("ASSISTANT"))
+        val assistantName = field("Assistant name", prefs.getString("assistant_name", "Neelm") ?: "Neelm")
+        content.addView(assistantName)
+        val greetingVoice = Switch(this).apply { text = "Speak time-based greeting"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("greeting_voice", true) }
+        content.addView(greetingVoice)
         content.addView(sectionTitle("AI CONNECTION"))
         val provider = Spinner(this).apply {
             adapter = darkAdapter(listOf("Groq", "Gemini"))
@@ -715,6 +754,7 @@ class MainActivity : ComponentActivity() {
         content.addView(actionButton("Save settings") {
             val encrypted = if (key.text.toString().isNotBlank()) encrypt(key.text.toString().trim()) else prefs.getString("api_key", "") ?: ""
             prefs.edit().putString("name", name.text.toString().trim().ifBlank { "Mikey" })
+                .putString("assistant_name", assistantName.text.toString().trim().ifBlank { "Neelm" }).putBoolean("greeting_voice", greetingVoice.isChecked)
                 .putInt("address_mode", address.selectedItemPosition).putString("provider", provider.selectedItem.toString())
                 .putString("api_key", encrypted).putString("model", groq.text.toString().trim().ifBlank { "llama-3.3-70b-versatile" })
                 .putString("gemini_model", gemini.text.toString().trim().ifBlank { "gemini-2.0-flash" })
