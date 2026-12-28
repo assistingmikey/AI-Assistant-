@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
             })
             addView(label(java.text.SimpleDateFormat("EEEE, dd MMMM", Locale.getDefault()).format(java.util.Date()), 14, MUTED))
         }
-        place("clock", clock, screenW, 140, .5f, 0f)
+        place("clock", clock, screenW, 140, .5f, .12f)
         val orbit = OrbitView(this)
         place("orbit", orbit, screenW, 210, .5f, .38f)
         if (prefs.getBoolean("dock_visible", true)) {
@@ -252,7 +252,7 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Open AI workspace"; setOnClickListener { showAssistant() }
             addView(HeartCoreView(this@MainActivity), FrameLayout.LayoutParams(-1, -1))
         }
-        place("assistant", heart, screenW, prefs.getInt("heart_height", 96), .5f, .92f)
+        place("assistant", heart, screenW, prefs.getInt("heart_height", 96), .5f, .82f)
         place("voice", textButton("🎙  Voice", 14) { listenOnce { showAssistant(); sendPrompt(it) } }, 110, 40, .5f, 1f)
         val greeting = label(greeting(), 13, CYAN).apply { gravity = Gravity.CENTER }
         place("greeting", greeting, screenW, 26, .5f, 0f)
