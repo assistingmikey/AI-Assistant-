@@ -31,8 +31,8 @@ jobs:
           const fs = require("node:fs");
           const vm = require("node:vm");
           const html = fs.readFileSync("index.html", "utf8");
-          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)]
-            .filter((match) => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+            .filter((match) => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
           if (!scripts.length) throw new Error("No inline scripts were found.");
           scripts.forEach((match, index) => {
             new vm.Script(match[2], { filename: `index.html:inline-script-${index + 1}` });
