@@ -245,6 +245,18 @@ header,main{position:relative;z-index:1}
 #chat.scrollable{touch-action:pan-y}
 #avatarStage:empty{display:none}
 </style>
+<style>
+.controls{background:#15171d;border:2px solid #41434b;border-radius:40px;padding:6px;gap:10px;box-shadow:inset 0 1px 2px #ffffff12;transition:border-color .2s,box-shadow .2s}
+.controls:focus-within{border-color:#9aabef;box-shadow:0 0 20px #8599ff38}
+.controls input{font-size:17px;min-width:0;color:#f4f5ff;padding:10px 2px}
+.controls input::placeholder{color:#969ba9}
+.controls button{flex:0 0 44px;width:44px;height:44px;min-width:44px;border:0;border-radius:50%;box-shadow:none;display:grid;place-items:center}
+#attach{background:#242730;color:#e6e8f1;font-size:28px;font-weight:400}
+#send{background:linear-gradient(135deg,#79c8ff,#b17bff);color:#101422;font-size:22px}
+.controls.typing #send{background:#afbeff}
+#attachMenu{position:absolute;bottom:70px;left:8px;background:#202536;border:1px solid #555d78;border-radius:16px;padding:10px;z-index:5}
+#attachMenu[hidden]{display:none}
+</style>
 </head>
 <body>
 <div id="avatarStage"><model-viewer id="neelmAvatar" camera-orbit="0deg 85deg 105%" field-of-view="30deg" autoplay shadow-intensity="0" interaction-prompt="none"></model-viewer></div><div id="avatarAction" aria-hidden="true"></div>
@@ -262,9 +274,9 @@ header,main{position:relative;z-index:1}
  <div id="thinking"></div>
 
  <div class="controls">
-  <input id="msg" placeholder="Talk to me..." autocomplete="off">
+  <button id="attach" type="button" aria-label="Add attachment" aria-expanded="false">+</button><div id="attachMenu" hidden><button type="button" id="pickFile" style="width:auto;height:auto;border-radius:10px;padding:10px;background:#30394e">Choose file</button><input type="file" id="filePick" hidden></div><input id="msg" placeholder="Message..." autocomplete="off">
   <button id="mic" onclick="listen()">🎙</button>
-  <button id="send" onclick="send()">➤</button>
+  <button id="send" onclick="send()" aria-label="Voice input">⚚</button>
  </div>
 
  </section>
@@ -595,7 +607,7 @@ async function send() {
  const command = text.toLowerCase()
   .replace(/[?.!,]/g,"").trim();
 
- msg.value = "";
+ msg.value = ""; updateBar();
  add("user",text);
 
  // TIME
@@ -790,6 +802,26 @@ function newChat() {
  stopSpeech();
 }
 
+const bar=document.querySelector(".controls");
+const sendButton=document.getElementById("send");
+function updateBar(){
+ const typing=!!msg.value.trim();
+ bar.classList.toggle("typing",typing);
+ sendButton.textContent=typing?"↑":"⚚";
+ sendButton.setAttribute("aria-label",typing?"Send message":"Voice input");
+}
+msg.addEventListener("input",updateBar);
+sendButton.onclick=()=>{if(msg.value.trim())send();else listen();};
+const attach=document.getElementById("attachMenu");
+document.getElementById("attach").onclick=()=>{
+ attach.hidden=!attach.hidden;
+ document.getElementById("attach").setAttribute("aria-expanded",String(!attach.hidden));
+};
+document.getElementById("pickFile").onclick=()=>document.getElementById("filePick").click();
+document.getElementById("filePick").onchange=e=>{
+ if(e.target.files.length){thinking.textContent="File selected: "+e.target.files[0].name+" (upload not yet supported).";}
+ attach.hidden=true;document.getElementById("attach").setAttribute("aria-expanded","false");
+};
 msg.addEventListener("keydown",e => {
  if (e.key === "Enter") send();
 });
