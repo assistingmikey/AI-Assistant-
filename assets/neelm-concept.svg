@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 760">
+<defs><linearGradient id="hair" x2=".8" y2="1"><stop stop-color="#ff9b44"/><stop offset=".5" stop-color="#e96125"/><stop offset="1" stop-color="#a63522"/></linearGradient><linearGradient id="dress" x2=".8" y2="1"><stop stop-color="#fffef5"/><stop offset=".6" stop-color="#eee7d9"/><stop offset="1" stop-color="#a7a2a3"/></linearGradient><linearGradient id="skin" x2=".8" y2="1"><stop stop-color="#ffe5ce"/><stop offset="1" stop-color="#e9a889"/></linearGradient></defs>
+<style>
+#body{transform-origin:200px 620px;animation:breathe 4s ease-in-out infinite}
+#hairback{transform-origin:200px 160px;animation:hair 5s ease-in-out infinite}
+#eyes{transform-origin:200px 164px;animation:blink 5s infinite}
+#mouth{transform-origin:200px 207px}
+@keyframes breathe{50%{transform:translateY(-5px) scale(1.005)}}
+@keyframes hair{50%{transform:rotate(1.5deg)}}
+@keyframes blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+</style>
+<g stroke="#703b36" stroke-width="2" stroke-linejoin="round">
+<g id="body"><g id="hairback"><path fill="url(#hair)" d="M108 133Q86 40 174 27Q263 3 292 87Q313 135 300 230Q297 282 334 321Q362 356 320 390Q345 350 305 340Q331 389 291 423Q307 388 276 372L111 384Q64 411 51 365Q78 385 87 347Q48 317 83 274Q109 237 108 133Z"/></g>
+<path fill="url(#skin)" d="M167 199L165 249 130 268 144 327 259 326 273 269 231 247 228 198Z"/>
+<path fill="url(#skin)" d="M130 263Q99 260 90 303L65 437 45 546 64 556 96 465 127 378 150 305Z"/>
+<path fill="url(#skin)" d="M265 263Q293 263 304 300L323 423 339 540 318 548 291 455 266 375 245 307Z"/>
+<path fill="url(#dress)" d="M130 261L150 256Q170 298 200 339Q229 296 249 256L271 262Q265 302 278 345Q282 383 256 412L246 457Q268 499 281 563L321 737Q204 759 80 738L111 560Q125 494 151 456L143 412Q118 385 121 350Q136 303 130 261Z"/>
+<path fill="none" stroke="#b8a9a2" d="M151 456Q196 469 246 457M145 411Q177 424 199 398M200 339Q213 365 204 394M129 505Q168 521 210 511M250 485Q259 531 274 556"/>
+<path fill="url(#skin)" d="M45 541Q32 554 32 577L38 590 43 575 47 592 53 590 55 575 61 581 67 572 64 548Z M318 540L314 568 320 581 326 575 331 587 337 585 339 572 345 577 348 565 339 540Z"/>
+<path fill="url(#skin)" d="M128 104Q133 54 198 54Q262 56 270 112L264 167Q257 207 213 231Q201 239 190 232Q146 211 136 179Z"/>
+<path fill="url(#hair)" d="M113 153Q99 102 121 66Q145 22 195 30Q249 15 277 59Q304 92 282 159L268 189 264 122Q227 113 194 79Q174 107 142 113L132 170Z"/>
+<path fill="none" stroke="#ffb55e" stroke-width="5" d="M128 85Q150 43 189 43M201 44Q248 46 266 84"/>
+<g id="eyes" fill="#fff9ef" stroke="#55312e" stroke-width="3"><path d="M145 157Q161 140 181 155Q165 171 147 162Z"/><path d="M215 155Q234 138 252 153Q237 169 217 163Z"/><g fill="#5b4545"><ellipse cx="165" cy="156" rx="8" ry="10"/><ellipse cx="234" cy="154" rx="8" ry="10"/></g><g fill="white" stroke="none"><circle cx="168" cy="152" r="3"/><circle cx="237" cy="150" r="3"/></g></g>
+<path fill="none" d="M147 139Q163 130 178 137M218 136Q234 127 249 136M198 164L194 181 201 183"/>
+<path id="mouth" fill="#a75b58" d="M188 204Q200 199 213 203Q202 210 190 207Z"/>
+<path fill="none" stroke="#b69b75" stroke-width="2" d="M166 242Q198 293 232 242"/><path fill="#d9bc82" d="M200 279l7 8-7 9-7-9Z"/>
+<path fill="#fff8df" stroke="#a78d72" d="M259 89l3 11 10-5-7 9 10 4-12 1-1 11-4-11-11 4 8-9-8-6 11 3Z"/>
+</g></g></svg>
