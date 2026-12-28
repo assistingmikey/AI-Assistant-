@@ -6,6 +6,8 @@ on:
     paths:
       - ".gitmodules"
       - "upstream/jarvis"
+      - "patches/**"
+      - "scripts/**"
       - ".github/workflows/build-tauri-android.yml"
 
 permissions:
