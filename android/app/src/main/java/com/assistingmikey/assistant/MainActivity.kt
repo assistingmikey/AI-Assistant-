@@ -850,7 +850,7 @@ class MainActivity : ComponentActivity() {
         stage.addView(settings, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.END).apply {
             topMargin = dp(12); rightMargin = dp(12)
         })
-        val entry = ParticleEntryView(this)
+        val entry = IntroVideoView(this)
         stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
         setContentView(stage)
         web.settings.allowFileAccess = true
@@ -967,6 +967,89 @@ class MainActivity : ComponentActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.show()
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * .86f).toInt(), -2)
+    }
+
+    private inner class IntroVideoView(context: Context) : FrameLayout(context) {
+        private val texture = android.view.TextureView(context)
+        private var player: android.media.MediaPlayer? = null
+        private var released = false
+
+        init {
+            setBackgroundColor(Color.BLACK)
+            alpha = 1f
+            addView(texture, FrameLayout.LayoutParams(-1, -1))
+            texture.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                    playIntro(surface)
+                }
+                override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                    player?.videoWidth?.takeIf { it > 0 }?.let { fitVideo(it, player?.videoHeight ?: 0) }
+                }
+                override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                    releasePlayer()
+                    return true
+                }
+                override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {}
+            }
+        }
+
+        fun startEntry() {
+            if (texture.isAvailable) texture.surfaceTexture?.let { playIntro(it) }
+        }
+
+        private fun playIntro(surfaceTexture: android.graphics.SurfaceTexture) {
+            if (player != null || released) return
+            try {
+                val descriptor = assets.openFd("igris_intro.mp4")
+                val media = android.media.MediaPlayer()
+                player = media
+                media.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+                descriptor.close()
+                media.setSurface(android.view.Surface(surfaceTexture))
+                media.setOnVideoSizeChangedListener { _, width, height -> fitVideo(width, height) }
+                media.setOnPreparedListener {
+                    it.setVolume(1f, 1f)
+                    it.start()
+                }
+                media.setOnCompletionListener { fadeAway() }
+                media.setOnErrorListener { _, _, _ -> fadeAway(); true }
+                media.prepareAsync()
+            } catch (_: Exception) {
+                fadeAway()
+            }
+        }
+
+        private fun fitVideo(videoWidth: Int, videoHeight: Int) {
+            if (videoWidth <= 0 || videoHeight <= 0 || width <= 0 || height <= 0) return
+            val scale = maxOf(width.toFloat() / videoWidth, height.toFloat() / videoHeight)
+            val dx = (width - videoWidth * scale) / 2f
+            val dy = (height - videoHeight * scale) / 2f
+            val matrix = Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) }
+            texture.setTransform(matrix)
+        }
+
+        private fun fadeAway() {
+            if (released) return
+            animate().cancel()
+            animate().alpha(0f).setDuration(700L).withEndAction {
+                (parent as? android.view.ViewGroup)?.removeView(this)
+                releasePlayer()
+            }.start()
+        }
+
+        private fun releasePlayer() {
+            if (released) return
+            released = true
+            try { player?.stop() } catch (_: Exception) {}
+            try { player?.release() } catch (_: Exception) {}
+            player = null
+        }
+
+        override fun onDetachedFromWindow() {
+            animate().cancel()
+            releasePlayer()
+            super.onDetachedFromWindow()
+        }
     }
 
     private inner class ParticleEntryView(context: Context) : View(context) {
