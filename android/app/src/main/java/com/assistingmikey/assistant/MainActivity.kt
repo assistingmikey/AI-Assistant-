@@ -698,7 +698,7 @@ class MainActivity : ComponentActivity() {
         val body = FrameLayout(this)
         panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        lateinit var drawerAction: () -> Unit\n        lateinit var drawerAction: () -> Unit
+        lateinit var drawerAction: () -> Unit
         fun showRing() {
             body.removeAllViews()
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
