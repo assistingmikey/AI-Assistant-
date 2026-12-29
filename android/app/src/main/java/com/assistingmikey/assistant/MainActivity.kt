@@ -698,7 +698,7 @@ class MainActivity : ComponentActivity() {
         val body = FrameLayout(this)
         panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        fun showRing() {
+        lateinit var drawerAction: () -> Unit\n        fun showRing() {
             body.removeAllViews()
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val drawerArrow = TextView(this).apply {
@@ -706,7 +706,7 @@ class MainActivity : ComponentActivity() {
                 setTextColor(CYAN)
                 contentDescription = "Open app drawer"
                 background = rounded(Color.argb(55, 92, 222, 232), 18)
-                setOnClickListener { showDrawer() }
+                setOnClickListener { drawerAction() }
             }
             row.addView(drawerArrow, LinearLayout.LayoutParams(dp(38), dp(54)))
             val orbit = OrbitView(this)
