@@ -972,6 +972,7 @@ class MainActivity : ComponentActivity() {
         private val texture = android.view.TextureView(context)
         private var player: android.media.MediaPlayer? = null
         private var released = false
+        private var fallbackStarted = false
 
         init {
             setBackgroundColor(Color.BLACK)
@@ -1016,11 +1017,23 @@ class MainActivity : ComponentActivity() {
                     it.start()
                 }
                 media.setOnCompletionListener { fadeAway() }
-                media.setOnErrorListener { _, _, _ -> fadeAway(); true }
+                media.setOnErrorListener { _, _, _ -> fallbackToParticles(); true }
                 media.prepareAsync()
             } catch (_: Exception) {
-                fadeAway()
+                fallbackToParticles()
             }
+        }
+
+        private fun fallbackToParticles() {
+            if (released || fallbackStarted) return
+            fallbackStarted = true
+            val host = parent as? android.view.ViewGroup
+            if (host != null) {
+                val particles = ParticleEntryView(this@MainActivity)
+                host.addView(particles, FrameLayout.LayoutParams(-1, -1))
+                particles.startEntry()
+            }
+            fadeAway()
         }
 
         private fun fitVideo(videoWidth: Int, videoHeight: Int) {
