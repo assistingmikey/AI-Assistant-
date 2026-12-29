@@ -718,8 +718,11 @@ class MainActivity : ComponentActivity() {
         panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
         lateinit var drawerAction: () -> Unit
+        var drawerOverlay: FrameLayout? = null
         fun showRing() {
-            body.removeAllViews()
+            drawerOverlay?.let { body.removeView(it) }
+            drawerOverlay = null
+            if (body.childCount > 0) return
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val drawerArrow = TextView(this).apply {
                 text = "›"; textSize = 34f; gravity = Gravity.CENTER
@@ -741,9 +744,17 @@ class MainActivity : ComponentActivity() {
         }
 
         fun showDrawer() {
-            body.removeAllViews()
-            val frame = FrameLayout(this)
-            body.addView(frame, FrameLayout.LayoutParams(-1, -1))
+            if (drawerOverlay != null) return
+            val frame = FrameLayout(this).apply {
+                isClickable = true
+                background = rounded(Color.rgb(12, 20, 32), 20)
+                elevation = dp(10).toFloat()
+            }
+            drawerOverlay = frame
+            body.addView(frame, FrameLayout.LayoutParams(-1, -1).apply {
+                topMargin = dp(8); bottomMargin = dp(8)
+                leftMargin = dp(4); rightMargin = dp(4)
+            })
             val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             frame.addView(content, FrameLayout.LayoutParams(-1, -1))
 
@@ -838,13 +849,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val back = TextView(this).apply {
-                text = "‹  RING"
+                text = "‹  CLOSE DRAWER"
                 textSize = 12f; setTextColor(CYAN)
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(5), dp(7), dp(5), dp(7))
                 setOnClickListener { showRing() }
             }
-            body.addView(back, FrameLayout.LayoutParams(-1, dp(34), Gravity.BOTTOM))
+            frame.addView(back, FrameLayout.LayoutParams(-1, dp(34), Gravity.BOTTOM))
             scroll.setPadding(0, 0, 0, dp(40))
             scroll.clipToPadding = false
         }
