@@ -50,7 +50,7 @@ button:disabled{opacity:.5}
 .tools button{background:#14223a;font-size:12px}
 #thinking{color:#65caff;font-size:13px;margin:10px;min-height:18px}
 
-/* Neelm workspace: lightweight space backdrop and glass surfaces */
+/* ⚚ IGRIS workspace: lightweight space backdrop and glass surfaces */
 body{
  background-color:#060a17;
  background-image:radial-gradient(ellipse at 15% 12%,#24325b 0%,transparent 42%),
@@ -239,7 +239,7 @@ header{background:transparent;border:0;backdrop-filter:none}
 @media(min-width:900px){.workspace>.panel,.workspace>.conversation{width:72%}}
 </style>
 <style>
-/* BitChord player — compact adaptation of the supplied Neelm music concept */
+/* BitChord player — compact adaptation of the supplied ⚚ IGRIS music concept */
 .musicWidget{display:flex;flex-direction:column;gap:10px;padding:16px!important;border:1px solid #ffffff2c!important;border-radius:24px!important;background:linear-gradient(145deg,#ffffff12,#070b17a8)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 #ffffff25,0 16px 34px #0005!important}
 .musicTop{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ffffffb8;font-size:12px;letter-spacing:.04em}
 .musicTop strong{font-weight:600}
@@ -298,9 +298,9 @@ header,main{position:relative;z-index:1}
 .controls input#msg::placeholder{color:#8D909E}
 .controls button#attach,.controls button#send{width:44px;height:44px;flex:none;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;padding:0}
 .controls button#attach{background:#22242D;color:#E6E7EE;box-shadow:none}
-.controls button#send{background:linear-gradient(135deg,#7DE3FF,#8F8CFF 55%,#D58CFF);box-shadow:0 0 16px rgba(143,140,255,.65);animation:neelmPulse 2s ease-out infinite}
+.controls button#send{background:linear-gradient(135deg,#7DE3FF,#8F8CFF 55%,#D58CFF);box-shadow:0 0 16px rgba(143,140,255,.65);animation:igrisPulse 2s ease-out infinite}
 .controls.typing button#send{background:#AFC0FF;box-shadow:none;animation:none}
-@keyframes neelmPulse{from{box-shadow:0 0 16px rgba(143,140,255,.65)}to{box-shadow:0 0 0 12px rgba(143,140,255,0)}}
+@keyframes igrisPulse{from{box-shadow:0 0 16px rgba(143,140,255,.65)}to{box-shadow:0 0 0 12px rgba(143,140,255,0)}}
 @media(prefers-reduced-motion:reduce){.controls button#send{animation:none}}
 </style>
 <style>
@@ -361,7 +361,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
   <div class="musicTop"><strong>Now playing ♡</strong><button id="musicConnect" type="button" onclick="connectBitChord()">Connect</button></div>
   <div class="musicHero">
    <div id="musicArt" aria-label="Album artwork"></div>
-   <div class="musicMeta"><div id="musicTrack">No songs yet</div><div id="musicArtist">Connect BitChord to Neelm</div></div>
+   <div class="musicMeta"><div id="musicTrack">No songs yet</div><div id="musicArtist">Connect BitChord to ⚚ IGRIS</div></div>
   </div>
   <div class="musicWave" id="musicWave" aria-hidden="true"></div>
   <div class="musicTimes"><span id="musicCurrent">0:00</span><span id="musicDuration">0:00</span></div>
@@ -408,7 +408,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 <p>Google Cast: No device connected. Discovery and playback controls are not available yet.</p>
 </details>
 <details class="profileSettings"><summary>Assistant greeting</summary>
-<label>Assistant name <input id="greetingName" maxlength="48" placeholder="Neelm"></label>
+<label>Assistant name <input id="greetingName" maxlength="48" placeholder="⚚ IGRIS"></label>
 <label><input type="checkbox" id="greetingEnabled" checked> Speak greeting</label>
 <button type="button" id="saveGreeting">Save greeting</button>
 </details>
@@ -439,14 +439,14 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
   <button type="button" class="fullAccessButton" onclick="toggleFullAccess()">Full access · Permission center</button>
  </div>
  <section id="fullAccessPanel" class="fullAccessPanel" hidden>
-  <div class="accessIntro">Choose what Neelm can use. Android will ask separately for each permission.</div>
-  <div class="accessRow"><div><strong>Microphone</strong><small>Voice commands and wake word</small><span id="accessMic" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('microphone')">Grant</button></div>
-  <div class="accessRow"><div><strong>Location</strong><small>Answer location requests</small><span id="accessLocation" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('location')">Grant</button></div>
-  <div class="accessRow"><div><strong>Notifications</strong><small>Show listening status and alerts</small><span id="accessNotifications" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('notifications')">Grant</button></div>
-  <div class="accessRow"><div><strong>BitChord media access</strong><small>Read playback state and control music</small><span id="accessMedia" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('media')">Grant</button></div>
-  <div class="accessRow"><div><strong>On-screen app control</strong><small>Accessibility: inspect Instagram controls and enter text. Neelm will not press Send.</small><span id="accessAccessibility" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('accessibility')">Set up</button></div>
+  <div class="accessIntro">Choose what ⚚ IGRIS can use. Android will ask separately for each permission.</div>
+  <div class="accessRow"><div><strong>Microphone</strong><small>Voice commands and wake word</small><span id="accessMic" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('microphone')">Grant</button></div>
+  <div class="accessRow"><div><strong>Location</strong><small>Answer location requests</small><span id="accessLocation" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('location')">Grant</button></div>
+  <div class="accessRow"><div><strong>Notifications</strong><small>Show listening status and alerts</small><span id="accessNotifications" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('notifications')">Grant</button></div>
+  <div class="accessRow"><div><strong>BitChord media access</strong><small>Read playback state and control music</small><span id="accessMedia" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('media')">Grant</button></div>
+  <div class="accessRow"><div><strong>On-screen app control</strong><small>Accessibility: inspect Instagram controls and enter text. ⚚ IGRIS will not press Send.</small><span id="accessAccessibility" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('accessibility')">Set up</button></div>
   <p class="accessFoot">More powerful controls, such as interacting with other apps, require separate Android features and will be added only with clear explanations and your approval.</p>
-  <button type="button" class="accessRefresh" onclick="refreshNeelmAccess()">Refresh permissions</button>
+  <button type="button" class="accessRefresh" onclick="refresh⚚ IGRISAccess()">Refresh permissions</button>
  </section>
  <div class="settings" id="cloudSettings" style="display:none">
   <input id="ttsKey" type="password" placeholder="TTS.ai API key" autocomplete="off">
@@ -466,7 +466,7 @@ let yaw=0,pitch=0,drag=null,anim=0;
 const angles=[-68,0,68];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
- window.neelmView={yaw,pitch};window.dispatchEvent(new CustomEvent("neelm-view",{detail:window.neelmView}));
+ window.igrisView={yaw,pitch};window.dispatchEvent(new CustomEvent("igris-view",{detail:window.igrisView}));
  const w=viewport.clientWidth,h=viewport.clientHeight;
  const radius=Math.max(w*1.05,h*.65,300);
  track.style.setProperty("--radius",radius+"px");
@@ -630,9 +630,9 @@ function toggleTtsKey() {
 function toggleFullAccess() {
  const panel=document.getElementById("fullAccessPanel");
  panel.hidden=!panel.hidden;
- if(!panel.hidden) refreshNeelmAccess();
+ if(!panel.hidden) refresh⚚ IGRISAccess();
 }
-function refreshNeelmAccess() {
+function refresh⚚ IGRISAccess() {
  if(!window.AndroidAssistant || typeof AndroidAssistant.getPermissionStatus!=="function"){
   ["accessMic","accessLocation","accessNotifications","accessMedia","accessAccessibility"].forEach(id=>document.getElementById(id).textContent="Available in installed Android app");
   return;
@@ -647,23 +647,23 @@ function refreshNeelmAccess() {
   set("accessAccessibility",s.accessibility);
  }catch(e){console.warn("Permission status unavailable",e);}
 }
-function requestNeelmAccess(kind) {
+function request⚚ IGRISAccess(kind) {
  if(!window.AndroidAssistant || typeof AndroidAssistant.requestPermission!=="function"){
-  thinking.textContent="Install Neelm's Android app to manage phone permissions.";
+  thinking.textContent="Install ⚚ IGRIS's Android app to manage phone permissions.";
   return;
  }
  try{
   AndroidAssistant.requestPermission(kind);
-  setTimeout(refreshNeelmAccess,700);
+  setTimeout(refresh⚚ IGRISAccess,700);
  }catch(e){thinking.textContent="Couldn't open that permission request.";}
 }
-function neelmInstagramTap(label){
- if(!window.AndroidAssistant || !AndroidAssistant.instagramTap){reply("On-screen control needs the updated Neelm Android app.");return;}
+function igrisInstagramTap(label){
+ if(!window.AndroidAssistant || !AndroidAssistant.instagramTap){reply("On-screen control needs the updated ⚚ IGRIS Android app.");return;}
  const ok=AndroidAssistant.instagramTap(String(label));
  reply(ok?"Tapped “"+label+"” in Instagram.":"I couldn't find that control. Make sure Instagram is open and the label is visible.");
 }
-function neelmInstagramType(value){
- if(!window.AndroidAssistant || !AndroidAssistant.instagramType){reply("On-screen control needs the updated Neelm Android app.");return;}
+function igrisInstagramType(value){
+ if(!window.AndroidAssistant || !AndroidAssistant.instagramType){reply("On-screen control needs the updated ⚚ IGRIS Android app.");return;}
  const ok=AndroidAssistant.instagramType(String(value));
  reply(ok?"Entered the text in the focused Instagram field. I won't send it.":"No editable Instagram field is focused.");
 }
@@ -827,7 +827,7 @@ function openApp(name) {
 // BITCHORD MEDIA SESSION BRIDGE
 function connectBitChord(){
  if(!window.AndroidAssistant || typeof AndroidAssistant.hasMusicAccess!=="function"){
-  document.getElementById("musicHint").textContent="Open Neelm in its Android app to connect BitChord.";
+  document.getElementById("musicHint").textContent="Open ⚚ IGRIS in its Android app to connect BitChord.";
   return;
  }
  try{
@@ -838,7 +838,7 @@ function connectBitChord(){
 }
 function musicAction(action){
  if(!window.AndroidAssistant || typeof AndroidAssistant.musicAction!=="function"){
-  document.getElementById("musicHint").textContent="Music controls need the Neelm Android app.";
+  document.getElementById("musicHint").textContent="Music controls need the ⚚ IGRIS Android app.";
   return false;
  }
  try{
@@ -862,8 +862,8 @@ function refreshMusicWidget(){
  }
  if(!window.AndroidAssistant || typeof AndroidAssistant.getMusicState!=="function"){
   track.textContent="No songs yet";
-  document.getElementById("musicArtist").textContent="Connect BitChord to Neelm";
-  hint.textContent="Music controls become available in Neelm's Android app.";
+  document.getElementById("musicArtist").textContent="Connect BitChord to ⚚ IGRIS";
+  hint.textContent="Music controls become available in ⚚ IGRIS's Android app.";
   document.getElementById("musicConnect").textContent="Connect";
   return;
  }
@@ -874,7 +874,7 @@ function refreshMusicWidget(){
   if(!state.access){
    track.textContent="No songs yet";
    document.getElementById("musicArtist").textContent="Grant access to BitChord";
-   hint.textContent="Tap Grant access, then enable Neelm in Android Notification access.";
+   hint.textContent="Tap Grant access, then enable ⚚ IGRIS in Android Notification access.";
    play.textContent="▶︎";
    document.getElementById("musicCurrent").textContent="0:00";
    document.getElementById("musicDuration").textContent="0:00";
@@ -928,9 +928,9 @@ async function send() {
 
    // BASIC INSTAGRAM ON-SCREEN CONTROLS (typing only; never auto-send)
   const tapMatch=text.match(/^tap instagram (.+)$/i);
-  if(tapMatch){neelmInstagramTap(tapMatch[1]);return;}
+  if(tapMatch){igrisInstagramTap(tapMatch[1]);return;}
   const typeMatch=text.match(/^type in instagram[: ]+(.+)$/i);
-  if(typeMatch){neelmInstagramType(typeMatch[1]);return;}
+  if(typeMatch){igrisInstagramType(typeMatch[1]);return;}
   if(/^(open )?instagram$/.test(command)){
    if(window.AndroidAssistant && AndroidAssistant.openInstagram()) reply("Opening Instagram.");
    else reply("Open Instagram from your phone first, or install it.");
@@ -956,7 +956,7 @@ async function send() {
    try {
     const s=JSON.parse(AndroidAssistant.getMusicState());
     reply(s.connected ? "Now playing: "+s.title+(s.artist?" by "+s.artist:"") : "Nothing is playing in BitChord right now.");
-   } catch(e) { reply("Music status is available in the Neelm Android app."); }
+   } catch(e) { reply("Music status is available in the ⚚ IGRIS Android app."); }
    return;
   }
 
@@ -1048,7 +1048,7 @@ async function send() {
   let answer="";
   if(provider==="groq"){
    const messages=[
-    {role:"system",content:"Your name is Neelm. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running inside a browser on an Android phone. Never claim you opened an app, accessed location, checked the clock, or performed an action unless the website actually confirmed it. Be honest about limitations. "+getAddressingInstruction()},
+    {role:"system",content:"Your name is ⚚ IGRIS. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running inside a browser on an Android phone. Never claim you opened an app, accessed location, checked the clock, or performed an action unless the website actually confirmed it. Be honest about limitations. "+getAddressingInstruction()},
     ...history.map(m=>({role:m.role==="ai"?"assistant":"user",content:m.text}))
    ];
    const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{
@@ -1065,7 +1065,7 @@ async function send() {
     method:"POST",
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
     body:JSON.stringify({
-     systemInstruction:{parts:[{text:"Your name is Neelm. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running inside a browser on an Android phone. Never claim you opened an app, accessed location, checked the clock, or performed an action unless the website actually confirmed it. Be honest about limitations. "+getAddressingInstruction()}]},
+     systemInstruction:{parts:[{text:"Your name is ⚚ IGRIS. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running inside a browser on an Android phone. Never claim you opened an app, accessed location, checked the clock, or performed an action unless the website actually confirmed it. Be honest about limitations. "+getAddressingInstruction()}]},
      contents
     })
    });
@@ -1092,7 +1092,7 @@ function listen() {
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
  if (!SpeechRecognition) {
-  reportVoice("Voice input unavailable here. Open Neelm in Chrome and allow microphone access.");
+  reportVoice("Voice input unavailable here. Open ⚚ IGRIS in Chrome and allow microphone access.");
   return;
  }
 
@@ -1258,15 +1258,15 @@ render();
  const save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
  el('tvAddress').value=read('remote_tv_address','');
  el('saveTvAddress').onclick=()=>{save('remote_tv_address',el('tvAddress').value.trim());el('tvStatus').textContent='Address saved. Pairing is not implemented yet.'};
- el('greetingName').value=read('greeting_assistant_name','Neelm');
+ el('greetingName').value=read('greeting_assistant_name','⚚ IGRIS');
  el('greetingEnabled').checked=read('greeting_voice','true')==='true';
- el('saveGreeting').onclick=()=>{save('greeting_assistant_name',el('greetingName').value.trim()||'Neelm');save('greeting_voice',String(el('greetingEnabled').checked));};
+ el('saveGreeting').onclick=()=>{save('greeting_assistant_name',el('greetingName').value.trim()||'⚚ IGRIS');save('greeting_voice',String(el('greetingEnabled').checked));};
  const h=new Date().getHours(), period=h>=5&&h<12?'morning':h>=12&&h<17?'afternoon':'evening';
  let p={};try{p=JSON.parse(localStorage.getItem('assistant_personalization')||'{}')}catch(e){}
  const name=p.name||p.preferredName||'';
  const mode=p.mode||p.addressMode||'sir';
  const address=mode==='name'&&name?name:mode==='both'&&name?'sir '+name:'sir';
- const greeting='Good '+period+', '+address+'. '+read('greeting_assistant_name','Neelm')+', in service.';
+ const greeting='Good '+period+', '+address+'. '+read('greeting_assistant_name','⚚ IGRIS')+', in service.';
  const line=document.createElement('div');line.textContent=greeting;line.style.cssText='text-align:center;color:#c5d7ef;font-size:13px;margin:8px auto;';el('remoteDevices').parentNode.insertBefore(line,el('remoteDevices'));
  if(read('greeting_voice','true')==='true' && !window.AndroidAssistant && typeof speak==='function') speak(greeting);
 })();
