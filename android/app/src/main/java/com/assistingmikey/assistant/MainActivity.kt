@@ -797,7 +797,19 @@ class MainActivity : ComponentActivity() {
                 val state = c?.playbackState
                 return JSONObject().put("connected", c != null).put("access", hasMusicAccess())
                     .put("queue", JSONArray().apply {
-                        c?.queue?.forEach { item -> put(item.description.title?.toString().orEmpty()) }
+                        c?.queue?.forEach { item ->
+                            val desc = item.description
+                            val art = try {
+                                val bmp = desc.iconBitmap
+                                if (bmp == null) "" else {
+                                    val bytes = java.io.ByteArrayOutputStream()
+                                    Bitmap.createScaledBitmap(bmp, 96, 96, true).compress(Bitmap.CompressFormat.PNG, 85, bytes)
+                                    "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+                                }
+                            } catch (_: Exception) { "" }
+                            put(JSONObject().put("title", desc.title?.toString().orEmpty())
+                                .put("artist", desc.subtitle?.toString().orEmpty()).put("artwork", art))
+                        }
                     })
                     .put("artwork", try {
                         val bmp = m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
@@ -823,6 +835,7 @@ class MainActivity : ComponentActivity() {
                 val pkg = when (normalized) {
                     "whatsapp business", "whatsappbusiness", "business whatsapp" -> "com.whatsapp.w4b"
                     "whatsapp" -> "com.whatsapp"
+                    "bitchord" -> return openBitChord()
                     else -> return false
                 }
                 val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
