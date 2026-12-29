@@ -298,9 +298,9 @@ header,main{position:relative;z-index:1}
 .controls input#msg::placeholder{color:#8D909E}
 .controls button#attach,.controls button#send{width:44px;height:44px;flex:none;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;padding:0}
 .controls button#attach{background:#22242D;color:#E6E7EE;box-shadow:none}
-.controls button#send{background:linear-gradient(135deg,#7DE3FF,#8F8CFF 55%,#D58CFF);box-shadow:0 0 16px rgba(143,140,255,.65);animation:igrisPulse 2s ease-out infinite}
+.controls button#send{background:linear-gradient(135deg,#7DE3FF,#8F8CFF 55%,#D58CFF);box-shadow:0 0 16px rgba(143,140,255,.65);animation:neelmPulse 2s ease-out infinite}
 .controls.typing button#send{background:#AFC0FF;box-shadow:none;animation:none}
-@keyframes igrisPulse{from{box-shadow:0 0 16px rgba(143,140,255,.65)}to{box-shadow:0 0 0 12px rgba(143,140,255,0)}}
+@keyframes neelmPulse{from{box-shadow:0 0 16px rgba(143,140,255,.65)}to{box-shadow:0 0 0 12px rgba(143,140,255,0)}}
 @media(prefers-reduced-motion:reduce){.controls button#send{animation:none}}
 </style>
 <style>
@@ -440,13 +440,13 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
  </div>
  <section id="fullAccessPanel" class="fullAccessPanel" hidden>
   <div class="accessIntro">Choose what ⚚ IGRIS can use. Android will ask separately for each permission.</div>
-  <div class="accessRow"><div><strong>Microphone</strong><small>Voice commands and wake word</small><span id="accessMic" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('microphone')">Grant</button></div>
-  <div class="accessRow"><div><strong>Location</strong><small>Answer location requests</small><span id="accessLocation" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('location')">Grant</button></div>
-  <div class="accessRow"><div><strong>Notifications</strong><small>Show listening status and alerts</small><span id="accessNotifications" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('notifications')">Grant</button></div>
-  <div class="accessRow"><div><strong>BitChord media access</strong><small>Read playback state and control music</small><span id="accessMedia" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('media')">Grant</button></div>
-  <div class="accessRow"><div><strong>On-screen app control</strong><small>Accessibility: inspect Instagram controls and enter text. ⚚ IGRIS will not press Send.</small><span id="accessAccessibility" class="accessState">Checking…</span></div><button type="button" onclick="request⚚ IGRISAccess('accessibility')">Set up</button></div>
+  <div class="accessRow"><div><strong>Microphone</strong><small>Voice commands and wake word</small><span id="accessMic" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('microphone')">Grant</button></div>
+  <div class="accessRow"><div><strong>Location</strong><small>Answer location requests</small><span id="accessLocation" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('location')">Grant</button></div>
+  <div class="accessRow"><div><strong>Notifications</strong><small>Show listening status and alerts</small><span id="accessNotifications" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('notifications')">Grant</button></div>
+  <div class="accessRow"><div><strong>BitChord media access</strong><small>Read playback state and control music</small><span id="accessMedia" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('media')">Grant</button></div>
+  <div class="accessRow"><div><strong>On-screen app control</strong><small>Accessibility: inspect Instagram controls and enter text. ⚚ IGRIS will not press Send.</small><span id="accessAccessibility" class="accessState">Checking…</span></div><button type="button" onclick="requestNeelmAccess('accessibility')">Set up</button></div>
   <p class="accessFoot">More powerful controls, such as interacting with other apps, require separate Android features and will be added only with clear explanations and your approval.</p>
-  <button type="button" class="accessRefresh" onclick="refresh⚚ IGRISAccess()">Refresh permissions</button>
+  <button type="button" class="accessRefresh" onclick="refreshNeelmAccess()">Refresh permissions</button>
  </section>
  <div class="settings" id="cloudSettings" style="display:none">
   <input id="ttsKey" type="password" placeholder="TTS.ai API key" autocomplete="off">
@@ -466,7 +466,7 @@ let yaw=0,pitch=0,drag=null,anim=0;
 const angles=[-68,0,68];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function draw(){
- window.igrisView={yaw,pitch};window.dispatchEvent(new CustomEvent("igris-view",{detail:window.igrisView}));
+ window.neelmView={yaw,pitch};window.dispatchEvent(new CustomEvent("neelm-view",{detail:window.neelmView}));
  const w=viewport.clientWidth,h=viewport.clientHeight;
  const radius=Math.max(w*1.05,h*.65,300);
  track.style.setProperty("--radius",radius+"px");
@@ -630,9 +630,9 @@ function toggleTtsKey() {
 function toggleFullAccess() {
  const panel=document.getElementById("fullAccessPanel");
  panel.hidden=!panel.hidden;
- if(!panel.hidden) refresh⚚ IGRISAccess();
+ if(!panel.hidden) refreshNeelmAccess();
 }
-function refresh⚚ IGRISAccess() {
+function refreshNeelmAccess() {
  if(!window.AndroidAssistant || typeof AndroidAssistant.getPermissionStatus!=="function"){
   ["accessMic","accessLocation","accessNotifications","accessMedia","accessAccessibility"].forEach(id=>document.getElementById(id).textContent="Available in installed Android app");
   return;
@@ -647,22 +647,22 @@ function refresh⚚ IGRISAccess() {
   set("accessAccessibility",s.accessibility);
  }catch(e){console.warn("Permission status unavailable",e);}
 }
-function request⚚ IGRISAccess(kind) {
+function requestNeelmAccess(kind) {
  if(!window.AndroidAssistant || typeof AndroidAssistant.requestPermission!=="function"){
   thinking.textContent="Install ⚚ IGRIS's Android app to manage phone permissions.";
   return;
  }
  try{
   AndroidAssistant.requestPermission(kind);
-  setTimeout(refresh⚚ IGRISAccess,700);
+  setTimeout(refreshNeelmAccess,700);
  }catch(e){thinking.textContent="Couldn't open that permission request.";}
 }
-function igrisInstagramTap(label){
+function neelmInstagramTap(label){
  if(!window.AndroidAssistant || !AndroidAssistant.instagramTap){reply("On-screen control needs the updated ⚚ IGRIS Android app.");return;}
  const ok=AndroidAssistant.instagramTap(String(label));
  reply(ok?"Tapped “"+label+"” in Instagram.":"I couldn't find that control. Make sure Instagram is open and the label is visible.");
 }
-function igrisInstagramType(value){
+function neelmInstagramType(value){
  if(!window.AndroidAssistant || !AndroidAssistant.instagramType){reply("On-screen control needs the updated ⚚ IGRIS Android app.");return;}
  const ok=AndroidAssistant.instagramType(String(value));
  reply(ok?"Entered the text in the focused Instagram field. I won't send it.":"No editable Instagram field is focused.");
@@ -928,9 +928,9 @@ async function send() {
 
    // BASIC INSTAGRAM ON-SCREEN CONTROLS (typing only; never auto-send)
   const tapMatch=text.match(/^tap instagram (.+)$/i);
-  if(tapMatch){igrisInstagramTap(tapMatch[1]);return;}
+  if(tapMatch){neelmInstagramTap(tapMatch[1]);return;}
   const typeMatch=text.match(/^type in instagram[: ]+(.+)$/i);
-  if(typeMatch){igrisInstagramType(typeMatch[1]);return;}
+  if(typeMatch){neelmInstagramType(typeMatch[1]);return;}
   if(/^(open )?instagram$/.test(command)){
    if(window.AndroidAssistant && AndroidAssistant.openInstagram()) reply("Opening Instagram.");
    else reply("Open Instagram from your phone first, or install it.");
