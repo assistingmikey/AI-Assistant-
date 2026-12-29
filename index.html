@@ -1048,7 +1048,7 @@ async function send() {
   let answer="";
   if(provider==="groq"){
    const messages=[
-    {role:"system",content:"Your name is ⚚ IGRIS. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running inside a browser on an Android phone. Never claim you opened an app, accessed location, checked the clock, or performed an action unless the website actually confirmed it. Be honest about limitations. "+getAddressingInstruction()},
+    {role:"system",content:"Your name is ⚚ IGRIS. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running in the IGRIS Android app. Never claim an action succeeded unless the app confirmed it. Be honest about limitations. "+getAddressingInstruction()},
     ...history.map(m=>({role:m.role==="ai"?"assistant":"user",content:m.text}))
    ];
    const response=await fetch("https://api.groq.com/openai/v1/chat/completions",{
@@ -1065,7 +1065,7 @@ async function send() {
     method:"POST",
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
     body:JSON.stringify({
-     systemInstruction:{parts:[{text:"Your name is ⚚ IGRIS. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running inside a browser on an Android phone. Never claim you opened an app, accessed location, checked the clock, or performed an action unless the website actually confirmed it. Be honest about limitations. "+getAddressingInstruction()}]},
+     systemInstruction:{parts:[{text:"Your name is ⚚ IGRIS. You are a professional, friendly personal AI assistant. Speak naturally and clearly. Keep conversation context. You are running in the IGRIS Android app. Never claim an action succeeded unless the app confirmed it. Be honest about limitations. "+getAddressingInstruction()}]},
      contents
     })
    });
@@ -1088,6 +1088,7 @@ async function send() {
 
 // VOICE INPUT
 function listen() {
+ if(window.AndroidAssistant && typeof AndroidAssistant.startVoice==="function"){ AndroidAssistant.startVoice(); return; }
  const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -1268,7 +1269,21 @@ render();
  const address=mode==='name'&&name?name:mode==='both'&&name?'sir '+name:'sir';
  const greeting='Good '+period+', '+address+'. '+read('greeting_assistant_name','⚚ IGRIS')+', in service.';
  const line=document.createElement('div');line.textContent=greeting;line.style.cssText='text-align:center;color:#c5d7ef;font-size:13px;margin:8px auto;';el('remoteDevices').parentNode.insertBefore(line,el('remoteDevices'));
- if(read('greeting_voice','true')==='true' && !window.AndroidAssistant && typeof speak==='function') speak(greeting);
+ if(read('greeting_voice','true')==='true' && typeof speak==='function') speak(greeting);
+})();
+</script>
+<script>
+(function(){
+ if(!window.AndroidAssistant)return;
+ for(const id of ["key","groqKey","ttsKey"]){
+  const field=document.getElementById(id); if(!field)continue;
+  try{field.value=AndroidAssistant.getSavedKey(id)||"";}catch(e){}
+  field.addEventListener("input",()=>{try{AndroidAssistant.saveKey(id,field.value.trim());}catch(e){}});
+  field.addEventListener("change",()=>{try{AndroidAssistant.saveKey(id,field.value.trim());}catch(e){}});
+ }
+ window.igrisVoiceResult=function(value){const m=document.getElementById("msg");m.value=value;updateBar();send();};
+ window.addEventListener("focus",()=>{if(typeof refreshNeelmAccess==="function")refreshNeelmAccess();});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&typeof refreshNeelmAccess==="function")refreshNeelmAccess();});
 })();
 </script>
 </body>
