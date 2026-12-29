@@ -88,7 +88,14 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter().apply { addAction(ACTION_WAKE); addAction(ACTION_COMMAND) }
         ContextCompat.registerReceiver(this, voiceEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         buildShell()
-        showWebWorkspace()
+        if (intent?.categories?.contains(Intent.CATEGORY_HOME) == true) showHome()
+        else showWebWorkspace()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.categories?.contains(Intent.CATEGORY_HOME) == true) showHome()
     }
 
     private fun buildShell() {
@@ -134,6 +141,7 @@ class MainActivity : ComponentActivity() {
             }
         })
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        installSystemPanel(root)
         setContentView(root)
     }
 
@@ -834,22 +842,43 @@ class MainActivity : ComponentActivity() {
         showRing()
         stage.addView(scrim, FrameLayout.LayoutParams(-1, -1))
         stage.addView(panel, panelParams)
-        val edge = View(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Swipe to open IGRIS System panel"
+        val edge = FrameLayout(this).apply {
+            contentDescription = "IGRIS System panel. Tap or swipe right to open."
+            isClickable = true
+            addView(View(this@MainActivity).apply {
+                background = rounded(Color.rgb(82, 221, 236), 8)
+                elevation = dp(8).toFloat()
+            }, FrameLayout.LayoutParams(dp(4), dp(76), Gravity.CENTER_VERTICAL or Gravity.START).apply {
+                leftMargin = dp(5)
+            })
             var downX = 0f
+            var downY = 0f
+            var moved = false
             setOnTouchListener { _, event ->
                 when (event.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; true }
-                    android.view.MotionEvent.ACTION_UP -> {
-                        if (event.rawX - downX > dp(35)) openPanel()
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        downX = event.rawX; downY = event.rawY; moved = false; true
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        if (event.rawX - downX > dp(12)) moved = true
                         true
                     }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        if (event.rawX - downX > dp(18) || !moved) openPanel()
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> true
                     else -> true
                 }
             }
+            if (Build.VERSION.SDK_INT >= 29) {
+                post {
+                    val top = ((height - dp(200)) / 2).coerceAtLeast(0)
+                    systemGestureExclusionRects = listOf(Rect(0, top, dp(28), (top + dp(200)).coerceAtMost(height)))
+                }
+            }
         }
-        stage.addView(edge, FrameLayout.LayoutParams(dp(22), -1, Gravity.START))
+        stage.addView(edge, FrameLayout.LayoutParams(dp(34), -1, Gravity.START))
     }
 
     private fun showWebWorkspace() {
@@ -904,6 +933,13 @@ class MainActivity : ComponentActivity() {
             }
             @android.webkit.JavascriptInterface
             fun stopNativeSpeech() { runOnUiThread { tts?.stop() } }
+            @android.webkit.JavascriptInterface
+            fun openDefaultHomeSettings(): Boolean {
+                return try {
+                    runOnUiThread { openDefaultHomeSettingsScreen() }
+                    true
+                } catch (_: Exception) { false }
+            }
             @android.webkit.JavascriptInterface
             fun getPermissionStatus(): String {
                 fun granted(p: String) = ContextCompat.checkSelfPermission(this@MainActivity, p) == PackageManager.PERMISSION_GRANTED
@@ -1108,6 +1144,23 @@ class MainActivity : ComponentActivity() {
         web.loadUrl("file:///android_asset/index.html")
         entry?.startEntry()
         greetOnce()
+    }
+
+    private fun openDefaultHomeSettingsScreen() {
+        val candidates = listOf(
+            Intent(Settings.ACTION_HOME_SETTINGS),
+            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+            } catch (_: SecurityException) {
+            }
+        }
+        Toast.makeText(this, "Android Home-app settings are unavailable on this device.", Toast.LENGTH_LONG).show()
     }
 
     private fun openDeviceSettings() {
@@ -1428,6 +1481,12 @@ class MainActivity : ComponentActivity() {
         if (tvAction != null) {
             sendSamsungCommand(tvAction.first, tvAction.second)
             return "Sending the TV command."
+        }
+        if (lower.contains("default launcher") || lower.contains("default home") ||
+            lower.contains("home app settings") || lower.contains("launcher settings") ||
+            lower.contains("change default launcher") || lower.contains("default home app")) {
+            openDefaultHomeSettingsScreen()
+            return "Opening Android's default Home app settings. Choose IGRIS there to make it your default launcher."
         }
         if (lower in listOf("show apps", "open app drawer", "all apps")) {
             showApps()
