@@ -1368,6 +1368,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Settings saved on this device.", Toast.LENGTH_SHORT).show()
         })
         content.addView(label("API keys are encrypted using Android Keystore. Never share your key or commit it to GitHub.", 11, MUTED))
+        CyanSettings.apply(content)
         scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); page.addView(actionButton("Back to IGRIS") { showWebWorkspace() })
     }
 
