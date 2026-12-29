@@ -686,7 +686,7 @@ class MainActivity : ComponentActivity() {
             }
             @android.webkit.JavascriptInterface
             fun speak(text: String) {
-                runOnUiThread { if (ttsReady) tts?.speak(text.take(4000), TextToSpeech.QUEUE_FLUSH, null, "igris") }
+                runOnUiThread { if (ttsReady) { tts?.setSpeechRate(0.94f); tts?.setPitch(1.0f); tts?.speak(text.take(4000), TextToSpeech.QUEUE_FLUSH, null, "igris") } }
             }
             @android.webkit.JavascriptInterface
             fun stopNativeSpeech() { runOnUiThread { tts?.stop() } }
