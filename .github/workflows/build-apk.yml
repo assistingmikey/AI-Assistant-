@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [ product/standalone-assistant-app ]
-    paths: ['android/**', '.github/workflows/build-apk.yml']
+    paths: ['android/**', 'index.html', '.github/workflows/build-apk.yml']
   pull_request:
-    paths: ['android/**', '.github/workflows/build-apk.yml']
+    paths: ['android/**', 'index.html', '.github/workflows/build-apk.yml']
 permissions:
   contents: read
 jobs:
