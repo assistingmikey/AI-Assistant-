@@ -848,7 +848,7 @@ function musicAction(action){
  try{
   const state=JSON.parse(AndroidAssistant.getMusicState());
   const ok=AndroidAssistant.musicAction(action==="toggle"?(state.playing?"pause":"play"):action);
-  if(!ok) document.getElementById("musicHint").textContent="Open BitChord and start a track first.";
+  if(!ok) document.getElementById("musicHint").textContent=(action==="shuffle"||action==="repeat")?"BitChord has not exposed this control to IGRIS yet.":"Open BitChord and start a track first.";
   setTimeout(refreshMusicWidget,350);
   return ok;
  }catch(e){document.getElementById("musicHint").textContent="Couldn't control BitChord.";return false;}
