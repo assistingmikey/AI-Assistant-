@@ -237,6 +237,10 @@ header{background:transparent;border:0;backdrop-filter:none}
 .workspace .config,.workspace .widget{touch-action:pan-y}
 .pageDots{position:relative;z-index:2}
 @media(min-width:900px){.workspace>.panel,.workspace>.conversation{width:72%}}
+.waveSeek{position:relative;cursor:pointer}.waveSeek #musicSeek{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+#bitChordWidget.hasCover{background:linear-gradient(145deg,#10121c66,#070b17cc),var(--cover) center/cover!important}
+#musicQueue:has(.queueItem){display:flex;gap:8px;overflow-x:auto;align-items:center;padding:8px 2px}
+.queueItem{flex:0 0 54px;height:54px;border-radius:10px;background:#293449 center/cover no-repeat;border:1px solid #ffffff33}
 </style>
 <style>
 /* BitChord player — compact adaptation of the supplied ⚚ IGRIS music concept */
@@ -363,7 +367,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
    <div id="musicArt" aria-label="Album artwork"></div>
    <div class="musicMeta"><div id="musicTrack">No songs yet</div><div id="musicArtist">Connect BitChord to ⚚ IGRIS</div></div>
   </div>
-  <div class="musicWave" id="musicWave" aria-hidden="true"></div><input type="range" id="musicSeek" min="0" max="100" value="0" aria-label="Seek track" onchange="if(window.AndroidAssistant) AndroidAssistant.seekMusic(Number(this.value))">
+  <div class="waveSeek"><div class="musicWave" id="musicWave" aria-hidden="true"></div><input type="range" id="musicSeek" min="0" max="100" value="0" aria-label="Seek track" onchange="if(window.AndroidAssistant) AndroidAssistant.seekMusic(Number(this.value))"></div>
   <div class="musicTimes"><span id="musicCurrent">0:00</span><span id="musicDuration">0:00</span></div>
   <div class="musicControls">
    <button type="button" id="musicShuffle" aria-label="Shuffle unavailable" onclick="musicAction('shuffle')" title="Shuffle">⇄</button>
@@ -887,6 +891,7 @@ function refreshMusicWidget(){
    return;
   }
   if(!state.connected){
+   document.getElementById("bitChordWidget").classList.remove("hasCover");art.style.backgroundImage="";
    track.textContent="Nothing playing";
    document.getElementById("musicArtist").textContent="Your BitChord library stays in BitChord";
    hint.textContent="Open BitChord and start a track.";
@@ -914,8 +919,9 @@ function refreshMusicWidget(){
   const artwork=state.artworkUrl||state.albumArtUrl||state.artwork||"";
   if(typeof artwork==="string" && /^https?:|^data:image\//i.test(artwork)) art.style.backgroundImage='url("'+artwork.replace(/["\\]/g,"")+'")';
   else art.style.backgroundImage="";
+  const widget=document.getElementById("bitChordWidget"); if(artwork && /^data:image\//i.test(artwork)){widget.style.setProperty("--cover",'url("'+artwork+'")');widget.classList.add("hasCover");}else{widget.classList.remove("hasCover");widget.style.removeProperty("--cover");}
   const queue=Array.isArray(state.queue)?state.queue:[];
-  document.getElementById("musicQueue").textContent=queue.length?queue.filter(Boolean).join(" • "):"BitChord has not shared its queue.";
+  const queueEl=document.getElementById("musicQueue"); queueEl.replaceChildren(); if(queue.length){for(const item of queue){const e=document.createElement("div");e.className="queueItem";e.title=typeof item==="string"?item:(item.title||"Track");e.setAttribute("aria-label",e.title);if(item && typeof item==="object" && /^data:image\//i.test(item.artwork||""))e.style.backgroundImage='url("'+item.artwork+'")';queueEl.appendChild(e);}}else queueEl.textContent="BitChord has not shared its queue.";
   document.getElementById("musicQueueCount").textContent=queue.length?queue.length+" tracks":"In BitChord";
  }catch(e){hint.textContent="Waiting for BitChord playback information…";}
 }
@@ -1029,6 +1035,24 @@ async function send() {
    "_blank"
   );
   return;
+ }
+
+
+ if (/\bbit\s*chord\b/i.test(text)) {
+  const cmd=/\b(pause|stop)\b/i.test(text)?"pause":/\b(next|skip)\b/i.test(text)?"next":/\b(previous|back)\b/i.test(text)?"previous":null;
+  const play=/\b(play|resume|start)\b/i.test(text);
+  if(cmd){reply(musicAction(cmd)?"Done.":"I couldn't reach BitChord. Check notification access.");return;}
+  if(play || /\b(open|launch)\b/i.test(text)){
+   if(!window.AndroidAssistant){reply("BitChord needs the Android app.");return;}
+   if(play && AndroidAssistant.musicAction("play")){reply("Resuming BitChord.");return;}
+   if(!AndroidAssistant.openBitChord()){reply("I couldn't find BitChord.");return;}
+   if(play){
+    let played=false;
+    for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,500));if(AndroidAssistant.musicAction("play")){played=true;break;}}
+    reply(played?"Playing in BitChord.":"Opened BitChord. Start a track there if its player isn't ready.");
+   }else reply("Opening BitChord.");
+   return;
+  }
  }
 
  // Interpret natural requests with the selected AI provider. Only allow listed actions.
