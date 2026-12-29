@@ -240,14 +240,15 @@ header{background:transparent;border:0;backdrop-filter:none}
 .waveSeek{position:relative;cursor:pointer}.waveSeek #musicSeek{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
 #bitChordWidget.hasCover{background:linear-gradient(145deg,#10121c66,#070b17cc),var(--cover) center/cover!important}
 #musicQueue:has(.queueItem){display:flex;gap:8px;overflow-x:auto;align-items:center;padding:8px 2px}
-.queueItem{flex:0 0 54px;height:54px;border-radius:10px;background:#293449 center/cover no-repeat;border:1px solid #ffffff33}
+.queueItem{flex:0 0 54px;height:54px;border-radius:10px;background:#293449 center/cover no-repeat;border:1px solid #ffffff33;padding:0;cursor:pointer;box-shadow:none}.queueItem:focus-visible{outline:2px solid #8feaff;outline-offset:2px}
 </style>
 <style>
 /* BitChord player — compact adaptation of the supplied ⚚ IGRIS music concept */
 .musicWidget{display:flex;flex-direction:column;gap:10px;padding:16px!important;border:1px solid #ffffff2c!important;border-radius:24px!important;background:linear-gradient(145deg,#ffffff12,#070b17a8)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 #ffffff25,0 16px 34px #0005!important}
 .musicTop{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ffffffb8;font-size:12px;letter-spacing:.04em}
 .musicTop strong{font-weight:600}
-.musicTop button{font-size:11px;padding:7px 10px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff30;box-shadow:none}
+.musicTopActions{display:flex;align-items:center;gap:7px}.musicTopActions button{font-size:11px;padding:7px 10px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff30;box-shadow:none}
+.musicTopActions #musicLike{font-size:21px;min-width:34px;width:34px;height:34px;padding:0;border-radius:50%;color:#f5f6ff;background:#ffffff0d;border:1px solid #ffffff25}.musicTopActions #musicLike.liked{color:#ff8fa8;border-color:#ff8fa866;text-shadow:0 0 12px #ff6c98}
 .musicHero{display:grid;grid-template-columns:minmax(88px,38%) minmax(0,1fr);gap:13px;align-items:center}
 #musicArt{width:100%;aspect-ratio:1;border-radius:17px;border:1px solid #ffffff25;background:radial-gradient(circle at 28% 22%,#a8caff,#5269a8 35%,#171c38 72%,#080b16);box-shadow:0 9px 22px #0006;overflow:hidden;background-position:center;background-size:cover}
 .musicMeta{min-width:0}
@@ -262,7 +263,7 @@ header{background:transparent;border:0;backdrop-filter:none}
 .musicControls button:disabled{opacity:.28}
 .musicControls #musicPlay{min-width:48px;width:48px;height:48px;border-radius:50%;background:#f3f4ff;color:#111522;font-size:22px;box-shadow:0 5px 18px #ffffff24}
 .musicVolume{display:flex;align-items:center;gap:8px;color:#ffffff80;font-size:12px}
-.musicVolume input{width:100%;min-width:0;accent-color:#f3f4ff}
+.musicVolume input{width:100%;min-width:0;accent-color:#f3f4ff;height:24px}
 .musicQueueHead{display:flex;justify-content:space-between;gap:8px;margin-top:5px;color:#ffffffa8;font-size:11px}
 .musicQueue{min-height:38px;display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid #ffffff1c;border-radius:15px;background:#ffffff08;color:#ffffff70;font-size:11px;line-height:1.4}
 #musicHint{font-size:10px;color:#ffffff68;line-height:1.4}
@@ -362,7 +363,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
 
  </section>
  <aside class="panel widgets" id="widgetsPanel"><h3>Widgets</h3><div class="widget musicWidget" id="bitChordWidget">
-  <div class="musicTop"><strong>Now playing ♡</strong><button id="musicConnect" type="button" onclick="connectBitChord()">Connect</button></div>
+  <div class="musicTop"><strong>Now playing</strong><div class="musicTopActions"><button type="button" id="musicLike" aria-label="Like current song" title="Like current song" onclick="musicAction('like')">♡</button><button id="musicConnect" type="button" onclick="connectBitChord()">Connect</button></div></div>
   <div class="musicHero">
    <div id="musicArt" aria-label="Album artwork"></div>
    <div class="musicMeta"><div id="musicTrack">No songs yet</div><div id="musicArtist">Connect BitChord to ⚚ IGRIS</div></div>
@@ -376,7 +377,7 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
    <button type="button" aria-label="Next track" onclick="musicAction('next')">⏭︎</button>
    <button type="button" id="musicRepeat" aria-label="Repeat unavailable" onclick="musicAction('repeat')" title="Repeat">↻</button>
   </div>
-  <div class="musicVolume"><span>VOL</span><input type="range" min="0" max="1" step=".01" value=".7" id="musicVol" oninput="if(window.AndroidAssistant) AndroidAssistant.setMusicVolume(Number(this.value))" aria-label="Music volume"></div>
+  <div class="musicVolume"><span>VOL</span><input type="range" min="0" max="1" step=".01" value=".7" id="musicVol" oninput="updateMusicVolume(this)" aria-label="Music volume"></div>
   <div class="musicQueueHead"><span>Up next</span><span id="musicQueueCount">BitChord queue</span></div>
   <div class="musicQueue" id="musicQueue">Open BitChord to manage your queue.</div>
   <div id="musicHint">Android app connection required</div>
@@ -857,6 +858,15 @@ function musicAction(action){
   return ok;
  }catch(e){document.getElementById("musicHint").textContent="Couldn't control BitChord.";return false;}
 }
+function updateMusicVolumeVisual(input){
+ const value=Math.max(0,Math.min(1,Number(input.value)||0));
+ input.style.background="linear-gradient(to right,#f3f4ff 0%,#f3f4ff "+(value*100)+"%,#ffffff35 "+(value*100)+"%,#ffffff35 100%)";
+}
+function updateMusicVolume(input){
+ const value=Math.max(0,Math.min(1,Number(input.value)||0));
+ input.style.background="linear-gradient(to right,#f3f4ff 0%,#f3f4ff "+(value*100)+"%,#ffffff35 "+(value*100)+"%,#ffffff35 100%)";
+ if(window.AndroidAssistant) AndroidAssistant.setMusicVolume(value);
+}
 function refreshMusicWidget(){
  const track=document.getElementById("musicTrack");
  if(!track)return;
@@ -911,7 +921,8 @@ function refreshMusicWidget(){
   const currentSec=Number(current);
   const durationSec=Number(duration);
   const seek=document.getElementById("musicSeek"); if(seek){seek.max=Math.max(1,durationSec); if(document.activeElement!==seek)seek.value=currentSec;}
-  const vol=document.getElementById("musicVol"); if(vol && document.activeElement!==vol)vol.value=state.volume;
+  const vol=document.getElementById("musicVol"); if(vol){if(document.activeElement!==vol)vol.value=state.volume;updateMusicVolumeVisual(vol);}
+  const like=document.getElementById("musicLike"); if(like){like.classList.toggle("liked",!!state.liked);like.textContent=state.liked?"♥":"♡";like.setAttribute("aria-label",state.liked?"Unlike current song":"Like current song");}
   document.getElementById("musicCurrent").textContent=fmt(currentSec);
   document.getElementById("musicDuration").textContent=fmt(durationSec);
   const progress=durationSec>0?Math.max(0,Math.min(1,currentSec/durationSec)):0;
@@ -921,7 +932,7 @@ function refreshMusicWidget(){
   else art.style.backgroundImage="";
   const widget=document.getElementById("bitChordWidget"); if(artwork && /^data:image\//i.test(artwork)){widget.style.setProperty("--cover",'url("'+artwork+'")');widget.classList.add("hasCover");}else{widget.classList.remove("hasCover");widget.style.removeProperty("--cover");}
   const queue=Array.isArray(state.queue)?state.queue:[];
-  const queueEl=document.getElementById("musicQueue"); queueEl.replaceChildren(); if(queue.length){for(const item of queue){const e=document.createElement("div");e.className="queueItem";e.title=typeof item==="string"?item:(item.title||"Track");e.setAttribute("aria-label",e.title);if(item && typeof item==="object" && /^data:image\//i.test(item.artwork||""))e.style.backgroundImage='url("'+item.artwork+'")';queueEl.appendChild(e);}}else queueEl.textContent="BitChord has not shared its queue.";
+  const queueEl=document.getElementById("musicQueue"); queueEl.replaceChildren(); if(queue.length){for(const item of queue){const e=document.createElement("button");e.type="button";e.className="queueItem";e.title=typeof item==="string"?item:(item.title||"Track");e.setAttribute("aria-label","Play "+e.title);e.onclick=()=>{if(item && typeof item==="object" && Number.isFinite(Number(item.id))) {if(AndroidAssistant.playQueueItem(Number(item.id))){document.getElementById("musicHint").textContent="Switching tracks…";setTimeout(refreshMusicWidget,500);}else document.getElementById("musicHint").textContent="BitChord could not start that queued track.";}else document.getElementById("musicHint").textContent="BitChord did not provide a playable queue ID for this track.";};if(item && typeof item==="object" && /^data:image\//i.test(item.artwork||""))e.style.backgroundImage='url("'+item.artwork+'")';queueEl.appendChild(e);}}else queueEl.textContent="BitChord has not shared its queue.";
   document.getElementById("musicQueueCount").textContent=queue.length?queue.length+" tracks":"In BitChord";
  }catch(e){hint.textContent="Waiting for BitChord playback information…";}
 }
