@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter().apply { addAction(ACTION_WAKE); addAction(ACTION_COMMAND) }
         ContextCompat.registerReceiver(this, voiceEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         buildShell()
-        showAssistant()
+        showWebWorkspace()
     }
 
     private fun buildShell() {
@@ -663,15 +663,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         stage.addView(web, FrameLayout.LayoutParams(-1, -1))
-        val back = TextView(this).apply {
-            text = "‹"; textSize = 25f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        // The workspace is the main interface; expose only device-specific settings here.
+        val settings = TextView(this).apply {
+            text = "⚙"; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
             background = rounded(Color.argb(165, 15, 24, 40), 24)
-            contentDescription = "Return to launcher"
-            setOnClickListener { exitWorkspace() }
+            contentDescription = "Device settings"
+            setOnClickListener { openDeviceSettings() }
         }
-        stage.addView(textButton("🎙", 20) { listenOnce { exitWorkspace(); showAssistant(); sendPrompt(it) } }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.END))
-        stage.addView(back, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.START).apply {
-            topMargin = dp(12); leftMargin = dp(12)
+        stage.addView(settings, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(12); rightMargin = dp(12)
         })
         val entry = ParticleEntryView(this)
         stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
@@ -681,16 +681,20 @@ class MainActivity : ComponentActivity() {
         greetOnce()
     }
 
-    private fun exitWorkspace() {
+    private fun openDeviceSettings() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         buildShell()
-        showAssistant()
+        showSettings()
+    }
+
+    private fun exitWorkspace() {
+        openDeviceSettings()
     }
 
     @Deprecated("Legacy back navigation")
     override fun onBackPressed() {
-        if (activeTab != "assistant") { showAssistant(); return }
+        if (activeTab != "assistant") { showWebWorkspace(); return }
         super.onBackPressed()
     }
 
@@ -1066,7 +1070,7 @@ class MainActivity : ComponentActivity() {
     private fun showSettings() {
         space?.visibility = View.INVISIBLE
         activeTab = "settings"; page.removeAllViews()
-        page.addView(header("Settings", "IDENTITY • AI • VOICE • PERMISSIONS"))
+        page.addView(header("Device settings", "VOICE • PERMISSIONS • CONNECTION"))
         val scroll = ScrollView(this); val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val menu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         content.addView(actionButton("Menu ▾") {
@@ -1186,7 +1190,7 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Settings saved on this device.", Toast.LENGTH_SHORT).show()
         })
         content.addView(label("API keys are encrypted using Android Keystore. Never share your key or commit it to GitHub.", 11, MUTED))
-        scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); page.addView(navBar())
+        scroll.addView(content); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); page.addView(actionButton("Back to IGRIS") { showWebWorkspace() })
     }
 
     private fun showCustomize() {
