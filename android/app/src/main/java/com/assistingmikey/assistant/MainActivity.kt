@@ -151,7 +151,7 @@ class MainActivity : ComponentActivity() {
     private fun greeting(): String {
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
         val period = when (hour) { in 5..11 -> "morning"; in 12..16 -> "afternoon"; else -> "evening" }
-        val assistant = prefs.getString("assistant_name", "Neelm").orEmpty().ifBlank { "Neelm" }
+        val assistant = prefs.getString("assistant_name", "⚚ IGRIS").orEmpty().ifBlank { "⚚ IGRIS" }
         return "Good $period, ${displayName()}. $assistant, in service."
     }
     private fun greetOnce() {
@@ -662,6 +662,30 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         }
+        web.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun speak(text: String) {
+                runOnUiThread { if (ttsReady) tts?.speak(text.take(4000), TextToSpeech.QUEUE_FLUSH, null, "igris") }
+            }
+            @android.webkit.JavascriptInterface
+            fun stopNativeSpeech() { runOnUiThread { tts?.stop() } }
+            @android.webkit.JavascriptInterface
+            fun getPermissionStatus(): String {
+                fun granted(p: String) = ContextCompat.checkSelfPermission(this@MainActivity, p) == PackageManager.PERMISSION_GRANTED
+                return JSONObject().put("microphone", granted(Manifest.permission.RECORD_AUDIO))
+                    .put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION))
+                    .put("notifications", false).put("media", false).put("accessibility", false).toString()
+            }
+            @android.webkit.JavascriptInterface
+            fun requestPermission(kind: String) {
+                runOnUiThread { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
+            }
+            @android.webkit.JavascriptInterface
+            fun openAppFromUrl(url: String): Boolean {
+                if (!url.startsWith("https://")) return false
+                return try { runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }; true } catch (_: Exception) { false }
+            }
+        }, "AndroidAssistant")
         stage.addView(web, FrameLayout.LayoutParams(-1, -1))
         // The workspace is the main interface; expose only device-specific settings here.
         val settings = TextView(this).apply {
@@ -1164,7 +1188,7 @@ class MainActivity : ComponentActivity() {
             setSelection(prefs.getInt("address_mode", 0).coerceIn(0, 2))
         }; content.addView(address)
         content.addView(sectionTitle("ASSISTANT"))
-        val assistantName = field("Assistant name", prefs.getString("assistant_name", "Neelm") ?: "Neelm")
+        val assistantName = field("Assistant name", prefs.getString("assistant_name", "⚚ IGRIS") ?: "⚚ IGRIS")
         content.addView(assistantName)
         val greetingVoice = Switch(this).apply { text = "Speak time-based greeting"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("greeting_voice", true) }
         content.addView(greetingVoice)
@@ -1183,7 +1207,7 @@ class MainActivity : ComponentActivity() {
         content.addView(actionButton("Save settings") {
             val encrypted = if (key.text.toString().isNotBlank()) encrypt(key.text.toString().trim()) else prefs.getString("api_key", "") ?: ""
             prefs.edit().putString("name", name.text.toString().trim().ifBlank { "Mikey" })
-                .putString("assistant_name", assistantName.text.toString().trim().ifBlank { "Neelm" }).putBoolean("greeting_voice", greetingVoice.isChecked)
+                .putString("assistant_name", assistantName.text.toString().trim().ifBlank { "⚚ IGRIS" }).putBoolean("greeting_voice", greetingVoice.isChecked)
                 .putInt("address_mode", address.selectedItemPosition).putString("provider", provider.selectedItem.toString())
                 .putString("api_key", encrypted).putString("model", groq.text.toString().trim().ifBlank { "llama-3.3-70b-versatile" })
                 .putString("gemini_model", gemini.text.toString().trim().ifBlank { "gemini-2.0-flash" })
