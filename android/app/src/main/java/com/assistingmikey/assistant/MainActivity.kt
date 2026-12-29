@@ -684,7 +684,9 @@ class MainActivity : ComponentActivity() {
         }
         panel.translationX = -panelWidth.toFloat()
 
+        var resetDrawer: () -> Unit = {}
         fun closePanel() {
+            resetDrawer()
             panel.animate().translationX(-panelWidth.toFloat()).setDuration(190).withEndAction {
                 panel.visibility = View.GONE
                 scrim.visibility = View.GONE
@@ -861,6 +863,7 @@ class MainActivity : ComponentActivity() {
         }
 
         drawerAction = { showDrawer() }
+        resetDrawer = { showRing() }
         showRing()
         stage.addView(scrim, FrameLayout.LayoutParams(-1, -1))
         stage.addView(panel, panelParams)
