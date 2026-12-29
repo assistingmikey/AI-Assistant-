@@ -27,6 +27,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
 import java.util.Locale
+import kotlin.math.roundToInt
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -778,11 +779,24 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { false }
             }
             @android.webkit.JavascriptInterface
+            fun seekMusic(seconds: Double): Boolean {
+                val c = session() ?: return false
+                return try { c.transportControls.seekTo((seconds.coerceAtLeast(0.0) * 1000).toLong()); true } catch (_: Exception) { false }
+            }
+            @android.webkit.JavascriptInterface
+            fun setMusicVolume(fraction: Double) {
+                runOnUiThread {
+                    val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, (fraction.coerceIn(0.0, 1.0) * max).roundToInt(), 0)
+                }
+            }
+            @android.webkit.JavascriptInterface
             fun getMusicState(): String {
                 val c = session()
                 val m = c?.metadata
                 val state = c?.playbackState
-                return JSONObject().put("access", hasMusicAccess())
+                return JSONObject().put("connected", c != null).put("access", hasMusicAccess())
+                    .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
                     .put("title", m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "")
                     .put("artist", m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "")
                     .put("playing", state?.state == android.media.session.PlaybackState.STATE_PLAYING)
