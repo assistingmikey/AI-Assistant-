@@ -25,7 +25,13 @@ jobs:
           mkdir -p android/app/src/main/assets android/app/src/main/res/drawable-nodpi
           cp index.html android/app/src/main/assets/index.html
           if [ -d assets ]; then cp -R assets android/app/src/main/assets/; fi
-          base64 -d android/icon.b64 > android/app/src/main/res/drawable-nodpi/igris_icon.jpg
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          s = Path('android/icon.b64').read_text().strip().rstrip('=')
+          data = base64.b64decode(s + '=' * (-len(s) % 4))
+          Path('android/app/src/main/res/drawable-nodpi/igris_icon.jpg').write_bytes(data + b'\xff\xd9')
+          PY
       - name: Build APK
         working-directory: android
         run: gradle assembleDebug --stacktrace
