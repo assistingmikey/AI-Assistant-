@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter().apply { addAction(ACTION_WAKE); addAction(ACTION_COMMAND) }
         ContextCompat.registerReceiver(this, voiceEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         buildShell()
-        showHome()
+        showAssistant()
     }
 
     private fun buildShell() {
@@ -685,13 +685,12 @@ class MainActivity : ComponentActivity() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         buildShell()
-        showHome()
+        showAssistant()
     }
 
     @Deprecated("Legacy back navigation")
     override fun onBackPressed() {
-        if (activeTab == "assistant") { exitWorkspace(); return }
-        if (activeTab != "home") { showHome(); return }
+        if (activeTab != "assistant") { showAssistant(); return }
         super.onBackPressed()
     }
 
@@ -817,12 +816,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showAssistant() {
+        space?.visibility = View.INVISIBLE
         activeTab = "assistant"; page.removeAllViews()
-        page.addView(header("Assistant", "PRIVATE BY DESIGN • YOU CONTROL ACCESS"))
+        page.addView(header("IGRIS", "IN SERVICE • AI ASSISTANT"))
         page.addView(HeartCoreView(this), LinearLayout.LayoutParams(-1, dp(130)))
         page.addView(label(assistantStatus, 10, CYAN))
         val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (history.isEmpty()) addMessage(messages, "assistant", "Hello. I'm ready when you are.")
+        if (history.isEmpty()) addMessage(messages, "assistant", "IGRIS in service. How can I help?")
         history.forEach { addMessage(messages, it.first, it.second) }
         val scroll = ScrollView(this).apply { addView(messages); isFillViewport = true }
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -1313,8 +1313,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navBar(): View {
-        return textButton("‹  Home", 14) { buildShell(); showHome() }.apply {
-            contentDescription = "Return to home"
+        return textButton("⚙  Settings", 14) { showSettings() }.apply {
+            contentDescription = "Open settings"
         }
     }
 
