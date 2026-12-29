@@ -363,16 +363,16 @@ body > .controls #send svg,body > .controls #send span{pointer-events:none}
    <div id="musicArt" aria-label="Album artwork"></div>
    <div class="musicMeta"><div id="musicTrack">No songs yet</div><div id="musicArtist">Connect BitChord to ⚚ IGRIS</div></div>
   </div>
-  <div class="musicWave" id="musicWave" aria-hidden="true"></div>
+  <div class="musicWave" id="musicWave" aria-hidden="true"></div><input type="range" id="musicSeek" min="0" max="100" value="0" aria-label="Seek track" onchange="if(window.AndroidAssistant) AndroidAssistant.seekMusic(Number(this.value))">
   <div class="musicTimes"><span id="musicCurrent">0:00</span><span id="musicDuration">0:00</span></div>
   <div class="musicControls">
-   <button type="button" id="musicShuffle" aria-label="Shuffle unavailable" class="off" disabled title="Shuffle is managed in BitChord">⇄</button>
+   <button type="button" id="musicShuffle" aria-label="Shuffle unavailable" onclick="musicAction('shuffle')" title="Shuffle">⇄</button>
    <button type="button" aria-label="Previous track" onclick="musicAction('previous')">⏮︎</button>
    <button type="button" aria-label="Play or pause" id="musicPlay" onclick="musicAction('toggle')">▶︎</button>
    <button type="button" aria-label="Next track" onclick="musicAction('next')">⏭︎</button>
-   <button type="button" id="musicRepeat" aria-label="Repeat unavailable" class="off" disabled title="Repeat is managed in BitChord">↻</button>
+   <button type="button" id="musicRepeat" aria-label="Repeat unavailable" onclick="musicAction('repeat')" title="Repeat">↻</button>
   </div>
-  <div class="musicVolume"><span>VOL</span><input type="range" min="0" max="1" step=".01" value=".7" disabled aria-label="Volume controlled by BitChord"></div>
+  <div class="musicVolume"><span>VOL</span><input type="range" min="0" max="1" step=".01" value=".7" id="musicVol" oninput="if(window.AndroidAssistant) AndroidAssistant.setMusicVolume(Number(this.value))" aria-label="Music volume"></div>
   <div class="musicQueueHead"><span>Up next</span><span id="musicQueueCount">BitChord queue</span></div>
   <div class="musicQueue" id="musicQueue">Open BitChord to manage your queue.</div>
   <div id="musicHint">Android app connection required</div>
@@ -800,6 +800,10 @@ function openApp(name) {
  };
 
  const url = apps[name];
+ if (window.AndroidAssistant && typeof AndroidAssistant.openNamedApp === "function" && (name === "whatsapp business" || name === "whatsapp")) {
+  if (AndroidAssistant.openNamedApp(name)) { reply("Opening " + name + "."); return; }
+  reply("I couldn’t find " + name + " on this device."); return;
+ }
 
  if (!url) {
   reply("I don't have a launch shortcut for " + name + " yet.");
@@ -842,7 +846,8 @@ function musicAction(action){
   return false;
  }
  try{
-  const ok=AndroidAssistant.musicAction(action);
+  const state=JSON.parse(AndroidAssistant.getMusicState());
+  const ok=AndroidAssistant.musicAction(action==="toggle"?(state.playing?"pause":"play"):action);
   if(!ok) document.getElementById("musicHint").textContent="Open BitChord and start a track first.";
   setTimeout(refreshMusicWidget,350);
   return ok;
@@ -898,8 +903,10 @@ function refreshMusicWidget(){
   play.textContent=state.playing?"Ⅱ":"▶︎";
   const current=state.position??state.currentPosition??state.elapsed??0;
   const duration=state.duration??state.durationMs??0;
-  const currentSec=Number(current)>10000?Number(current)/1000:Number(current);
-  const durationSec=Number(duration)>10000?Number(duration)/1000:Number(duration);
+  const currentSec=Number(current);
+  const durationSec=Number(duration);
+  const seek=document.getElementById("musicSeek"); if(seek){seek.max=Math.max(1,durationSec); if(document.activeElement!==seek)seek.value=currentSec;}
+  const vol=document.getElementById("musicVol"); if(vol && document.activeElement!==vol)vol.value=state.volume;
   document.getElementById("musicCurrent").textContent=fmt(currentSec);
   document.getElementById("musicDuration").textContent=fmt(durationSec);
   const progress=durationSec>0?Math.max(0,Math.min(1,currentSec/durationSec)):0;
