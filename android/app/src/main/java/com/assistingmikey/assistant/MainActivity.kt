@@ -769,8 +769,7 @@ class MainActivity : ComponentActivity() {
                     when (action.lowercase()) {
                         "play" -> c.transportControls.play()
                         "pause", "stop" -> c.transportControls.pause()
-                        "shuffle" -> c.transportControls.setShuffleMode(1)
-                        "repeat" -> c.transportControls.setRepeatMode(2)
+                        "shuffle", "repeat" -> return false
                         "next" -> c.transportControls.skipToNext()
                         "previous", "prev" -> c.transportControls.skipToPrevious()
                         else -> return false
