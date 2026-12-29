@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val history = mutableListOf<Pair<String, String>>()
+    private var introShown = false
     private var activeTab = "home"
     private var assistantStatus = "READY"
     private val prefs by lazy { getSharedPreferences("assistant_settings", MODE_PRIVATE) }
@@ -849,12 +850,13 @@ class MainActivity : ComponentActivity() {
         stage.addView(settings, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.END).apply {
             topMargin = dp(12); rightMargin = dp(12)
         })
-        val entry = IntroVideoView(this)
-        stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
+        val entry = if (!introShown) IntroVideoView(this) else null
+        introShown = true
+        if (entry != null) stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
         setContentView(stage)
         web.settings.allowFileAccess = true
         web.loadUrl("file:///android_asset/index.html")
-        entry.startEntry()
+        entry?.startEntry()
         greetOnce()
     }
 
@@ -972,7 +974,6 @@ class MainActivity : ComponentActivity() {
         private val texture = android.view.TextureView(context)
         private var player: android.media.MediaPlayer? = null
         private var released = false
-        private var fallbackStarted = false
 
         init {
             setBackgroundColor(Color.BLACK)
@@ -1013,27 +1014,15 @@ class MainActivity : ComponentActivity() {
                 media.setSurface(android.view.Surface(surfaceTexture))
                 media.setOnVideoSizeChangedListener { _, width, height -> fitVideo(width, height) }
                 media.setOnPreparedListener {
-                    it.setVolume(1f, 1f)
+                    it.setVolume(0.4f, 0.4f)
                     it.start()
                 }
                 media.setOnCompletionListener { fadeAway() }
-                media.setOnErrorListener { _, _, _ -> fallbackToParticles(); true }
+                media.setOnErrorListener { _, _, _ -> fadeAway(); true }
                 media.prepareAsync()
             } catch (_: Exception) {
-                fallbackToParticles()
+                fadeAway()
             }
-        }
-
-        private fun fallbackToParticles() {
-            if (released || fallbackStarted) return
-            fallbackStarted = true
-            val host = parent as? android.view.ViewGroup
-            if (host != null) {
-                val particles = ParticleEntryView(this@MainActivity)
-                host.addView(particles, FrameLayout.LayoutParams(-1, -1))
-                particles.startEntry()
-            }
-            fadeAway()
         }
 
         private fun fitVideo(videoWidth: Int, videoHeight: Int) {
@@ -1041,7 +1030,9 @@ class MainActivity : ComponentActivity() {
             val scale = maxOf(width.toFloat() / videoWidth, height.toFloat() / videoHeight)
             val dx = (width - videoWidth * scale) / 2f
             val dy = (height - videoHeight * scale) / 2f
-            val matrix = Matrix().apply { setScale(scale, scale); postTranslate(dx, dy) }
+            val sx = videoWidth * scale / width
+            val sy = videoHeight * scale / height
+            val matrix = Matrix().apply { setScale(sx, sy, width / 2f, height / 2f) }
             texture.setTransform(matrix)
         }
 
