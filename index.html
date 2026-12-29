@@ -971,7 +971,20 @@ async function send() {
    else { connectBitChord(); reply("Opening BitChord. Start a track there if nothing is playing."); }
    return;
   }
-  if (/^(next|skip|next song|next track)$/.test(command)) {
+  if (/^(what'?s the next song|what is the next song|what'?s next|what is next|which song is next|what comes next)$/.test(command)) {
+    try {
+     const s=JSON.parse(AndroidAssistant.getMusicState());
+     const queue=Array.isArray(s.queue)?s.queue:[];
+     const active=Number(s.activeQueueItemId);
+     const currentIndex=queue.findIndex(item=>Number(item.id)===active);
+     const upcoming=currentIndex>=0?queue[currentIndex+1]:queue.find(item=>Number(item.id)!==active);
+     if(!s.connected) reply("Nothing is playing in BitChord right now.");
+     else if(upcoming) reply("Coming up next: "+(upcoming.title||"Unknown track")+(upcoming.artist?" by "+upcoming.artist:"")+".");
+     else reply("BitChord hasn't shared the next track in its queue yet.");
+    } catch(e) { reply("I couldn't read BitChord's upcoming queue just now."); }
+    return;
+   }
+   if (/^(next|skip|next song|next track)$/.test(command)) {
    reply(musicAction("next")?"Skipping to the next track.":"I can't reach BitChord yet. Start a track first."); return;
   }
   if (/^(previous|previous song|previous track|go back)$/.test(command)) {
@@ -1027,10 +1040,16 @@ async function send() {
   return;
  }
 
- if (command.includes("open my chat") &&
-     command.includes("whatsapp business")) {
-  reply("I can try to launch WhatsApp Business, but I can't access or select your private chats. You'll need to choose the chat yourself.");
-  openApp("whatsapp business");
+ if (command.includes("whatsapp business") && /\\b(chat|conversation)\\b/.test(command)) {
+  const phoneMatch=text.match(/(?:chat|conversation)(?: with)?\\s+(\\+?[0-9][0-9\\s()-]{7,}[0-9])/i)
+      || text.match(/(\\+?[0-9][0-9\\s()-]{7,}[0-9])/);
+  if(phoneMatch && window.AndroidAssistant && AndroidAssistant.openBusinessChat(phoneMatch[1])) {
+   reply("Opening that WhatsApp Business chat.");
+  } else if(phoneMatch) {
+   reply("I couldn't open that chat. Check the full phone number, including its country code, and make sure WhatsApp Business is installed.");
+  } else {
+   reply("Which contact should I open? Give me their full phone number with country code, and I'll open that chat in WhatsApp Business.");
+  }
   return;
  }
 
