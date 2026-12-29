@@ -694,7 +694,7 @@ class MainActivity : ComponentActivity() {
                 fun granted(p: String) = ContextCompat.checkSelfPermission(this@MainActivity, p) == PackageManager.PERMISSION_GRANTED
                 return JSONObject().put("microphone", granted(Manifest.permission.RECORD_AUDIO))
                     .put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION))
-                    .put("notifications", hasMusicAccess()).put("media", hasMusicAccess())
+                    .put("notifications", if (Build.VERSION.SDK_INT >= 33) granted(Manifest.permission.POST_NOTIFICATIONS) else true).put("media", hasMusicAccess())
                     .put("accessibility", NeelmAccessibilityService.isEnabled(this@MainActivity)).toString()
             }
             @android.webkit.JavascriptInterface
@@ -703,7 +703,8 @@ class MainActivity : ComponentActivity() {
                     when (kind.lowercase()) {
                         "microphone", "mic" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 804)
                         "location" -> requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 805)
-                        "media", "notifications", "music" -> requestMusicAccess()
+                        "media", "music" -> requestMusicAccess()
+                        "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 806)
                         "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     }
                 }
