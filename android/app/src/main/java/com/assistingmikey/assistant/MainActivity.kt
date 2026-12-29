@@ -665,6 +665,16 @@ class MainActivity : ComponentActivity() {
         }
         web.addJavascriptInterface(object {
             @android.webkit.JavascriptInterface
+            fun getSavedKey(provider: String): String {
+                if (provider !in setOf("key", "groqKey", "ttsKey")) return ""
+                return decrypt(prefs.getString("web_key_" + provider, null)).orEmpty()
+            }
+            @android.webkit.JavascriptInterface
+            fun saveKey(provider: String, value: String) {
+                if (provider !in setOf("key", "groqKey", "ttsKey")) return
+                try { prefs.edit().putString("web_key_" + provider, encrypt(value)).apply() } catch (_: Exception) {}
+            }
+            @android.webkit.JavascriptInterface
             fun speak(text: String) {
                 runOnUiThread { if (ttsReady) tts?.speak(text.take(4000), TextToSpeech.QUEUE_FLUSH, null, "igris") }
             }
