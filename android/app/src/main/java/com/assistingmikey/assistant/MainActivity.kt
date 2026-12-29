@@ -639,6 +639,217 @@ class MainActivity : ComponentActivity() {
         override fun performClick(): Boolean { super.performClick(); return true }
     }
 
+    // IGRIS System side panel: reuses the original OrbitView and app appearance settings.
+    private fun installSystemPanel(stage: FrameLayout) {
+        val scrim = View(this).apply {
+            setBackgroundColor(Color.argb(105, 0, 0, 0))
+            alpha = 0f
+            visibility = View.GONE
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(16), dp(12), dp(14))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(22, 29, 40), Color.rgb(7, 13, 24))
+            ).apply {
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.argb(105, 92, 222, 232))
+            }
+            elevation = dp(18).toFloat()
+            visibility = View.GONE
+        }
+        val panelWidth = dp(292)
+        val panelParams = FrameLayout.LayoutParams(panelWidth, -1, Gravity.START).apply {
+            leftMargin = dp(7); topMargin = dp(12); bottomMargin = dp(12)
+        }
+        panel.translationX = -panelWidth.toFloat()
+
+        fun closePanel() {
+            panel.animate().translationX(-panelWidth.toFloat()).setDuration(190).withEndAction {
+                panel.visibility = View.GONE
+                scrim.visibility = View.GONE
+                scrim.alpha = 0f
+            }.start()
+        }
+        fun openPanel() {
+            panel.visibility = View.VISIBLE
+            scrim.visibility = View.VISIBLE
+            scrim.animate().alpha(1f).setDuration(180).start()
+            panel.animate().translationX(0f).setDuration(230).start()
+        }
+        scrim.setOnClickListener { closePanel() }
+
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text = "IGRIS SYSTEM"
+            textSize = 15f
+            letterSpacing = .12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        header.addView(TextView(this).apply {
+            text = "×"; textSize = 26f; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setOnClickListener { closePanel() }
+        }, LinearLayout.LayoutParams(dp(38), dp(42)))
+        panel.addView(header)
+
+        val body = FrameLayout(this)
+        panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        fun showRing() {
+            body.removeAllViews()
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            val drawerArrow = TextView(this).apply {
+                text = "›"; textSize = 34f; gravity = Gravity.CENTER
+                setTextColor(CYAN)
+                contentDescription = "Open app drawer"
+                background = rounded(Color.argb(55, 92, 222, 232), 18)
+                setOnClickListener { showDrawer() }
+            }
+            row.addView(drawerArrow, LinearLayout.LayoutParams(dp(38), dp(54)))
+            val orbit = OrbitView(this)
+            row.addView(orbit, LinearLayout.LayoutParams(0, dp(280), 1f))
+            body.addView(row, FrameLayout.LayoutParams(-1, dp(300), Gravity.CENTER))
+            val hint = TextView(this).apply {
+                text = "Drag to rotate  •  Tap an icon to open"
+                textSize = 10f; gravity = Gravity.CENTER
+                setTextColor(MUTED)
+            }
+            body.addView(hint, FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM))
+        }
+
+        fun showDrawer() {
+            body.removeAllViews()
+            val frame = FrameLayout(this)
+            body.addView(frame, FrameLayout.LayoutParams(-1, -1))
+            val content = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            frame.addView(content, FrameLayout.LayoutParams(-1, -1))
+
+            val rail = TextView(this).apply {
+                text = ('A'..'Z').joinToString("\n")
+                textSize = 9f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(135, 172, 195))
+                includeFontPadding = false
+                setLineSpacing(dp(1).toFloat(), 1f)
+                contentDescription = "Alphabet app index"
+            }
+            val scroll = ScrollView(this).apply {
+                isFillViewport = true
+                overScrollMode = View.OVER_SCROLL_NEVER
+            }
+            val groups = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            scroll.addView(groups)
+            content.addView(rail, LinearLayout.LayoutParams(dp(23), -1))
+            content.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f))
+
+            val apps = launchableApps().sortedBy { appLabel(it).lowercase(Locale.ROOT) }
+            val sections = mutableMapOf<Char, View>()
+            val byLetter = apps.groupBy { appLabel(it).firstOrNull()?.uppercaseChar() ?: '#' }
+            ('A'..'Z').forEach { letter ->
+                val matching = byLetter[letter].orEmpty()
+                if (matching.isEmpty()) return@forEach
+                val grid = GridLayout(this).apply { columnCount = 3; useDefaultMargins = false }
+                matching.forEach { info ->
+                    val pkg = info.activityInfo.packageName
+                    val icon = ImageView(this).apply {
+                        setImageDrawable(customIcon(info))
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = appLabel(info)
+                        setPadding(dp(11), dp(10), dp(11), dp(10))
+                        background = rounded(Color.argb(28, 255, 255, 255), 16)
+                        setOnClickListener {
+                            packageManager.getLaunchIntentForPackage(pkg)?.let { launch ->
+                                try { startActivity(launch) } catch (_: Exception) { toast("Unable to open app") }
+                            }
+                        }
+                        setOnLongClickListener {
+                            editApp(info) { showDrawer() }
+                            true
+                        }
+                    }
+                    grid.addView(icon, GridLayout.LayoutParams().apply {
+                        width = 0; height = dp(66)
+                        columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                        setMargins(dp(3), dp(3), dp(3), dp(3))
+                    })
+                }
+                sections[letter] = grid
+                groups.addView(grid, LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(5); bottomMargin = dp(5)
+                })
+            }
+
+            val activeNames = TextView(this).apply {
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 3
+                setPadding(dp(9), dp(8), dp(9), dp(8))
+                background = rounded(Color.rgb(12, 28, 42), 14)
+                visibility = View.GONE
+                elevation = dp(8).toFloat()
+            }
+            frame.addView(activeNames, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+                leftMargin = dp(28); rightMargin = dp(3); topMargin = dp(4)
+            })
+
+            fun jumpTo(y: Float, show: Boolean) {
+                val index = (y / rail.height.coerceAtLeast(1) * 26).toInt().coerceIn(0, 25)
+                val letter = ('A'..'Z').elementAt(index)
+                val target = sections[letter]
+                if (target != null) scroll.smoothScrollTo(0, target.top)
+                val names = byLetter[letter].orEmpty().map { appLabel(it) }
+                if (show) {
+                    activeNames.text = if (names.isEmpty()) letter.toString() else
+                        letter.toString() + "  •  " + names.joinToString("  ·  ")
+                    activeNames.visibility = View.VISIBLE
+                } else activeNames.visibility = View.GONE
+            }
+            rail.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN,
+                    android.view.MotionEvent.ACTION_MOVE -> { jumpTo(event.y, true); true }
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> { jumpTo(event.y, false); true }
+                    else -> true
+                }
+            }
+            val back = TextView(this).apply {
+                text = "‹  RING"
+                textSize = 12f; setTextColor(CYAN)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(5), dp(7), dp(5), dp(7))
+                setOnClickListener { showRing() }
+            }
+            body.addView(back, FrameLayout.LayoutParams(-1, dp(34), Gravity.BOTTOM))
+            scroll.setPadding(0, 0, 0, dp(40))
+            scroll.clipToPadding = false
+        }
+
+        showRing()
+        stage.addView(scrim, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(panel, panelParams)
+        val edge = View(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = "Swipe to open IGRIS System panel"
+            var downX = 0f
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; true }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        if (event.rawX - downX > dp(35)) openPanel()
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        stage.addView(edge, FrameLayout.LayoutParams(dp(22), -1, Gravity.START))
+    }
+
     private fun showWebWorkspace() {
         activeTab = "assistant"
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -932,7 +1143,7 @@ class MainActivity : ComponentActivity() {
     private fun editApp(info: android.content.pm.ResolveInfo, refresh: () -> Unit) {
         val pkg = info.activityInfo.packageName
         android.app.AlertDialog.Builder(this).setTitle(appLabel(info))
-            .setItems(arrayOf("Rename", "Resize", "Change logo", "Upload icon", "Reset appearance")) { _, which ->
+            .setItems(arrayOf("Rename", "Resize", "Change logo", "Upload icon", "Reset appearance", "Uninstall app")) { _, which ->
             when (which) {
                 0 -> {
                     val input = field("App name", appLabel(info))
