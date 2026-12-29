@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         val filter = IntentFilter().apply { addAction(ACTION_WAKE); addAction(ACTION_COMMAND) }
         ContextCompat.registerReceiver(this, voiceEvents, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         buildShell()
-        showHome()
+        showAssistant()
     }
 
     private fun buildShell() {
@@ -819,6 +819,7 @@ class MainActivity : ComponentActivity() {
     private fun showAssistant() {
         activeTab = "assistant"; page.removeAllViews()
         page.addView(header("Assistant", "PRIVATE BY DESIGN • YOU CONTROL ACCESS"))
+        page.addView(textButton("AI settings", 14) { showSettings() })
         page.addView(HeartCoreView(this), LinearLayout.LayoutParams(-1, dp(130)))
         page.addView(label(assistantStatus, 10, CYAN))
         val messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -837,7 +838,7 @@ class MainActivity : ComponentActivity() {
             val text = input.text.toString().trim()
             if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }
         })
-        page.addView(row); page.addView(textButton("Open web workspace", 14) { showWebWorkspace() }); page.addView(navBar())
+        page.addView(row)
         input.setOnEditorActionListener { _, _, _ ->
             val text = input.text.toString().trim()
             if (text.isNotEmpty()) { input.setText(""); sendPrompt(text) }; true
@@ -911,8 +912,8 @@ class MainActivity : ComponentActivity() {
             return "Opening your app drawer."
         }
         if (lower in listOf("go home", "home screen", "show home")) {
-            showHome()
-            return "Back to your home screen."
+            showAssistant()
+            return "Back to the assistant."
         }
         if (lower in listOf("volume up", "increase volume")) {
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
@@ -1313,8 +1314,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navBar(): View {
-        return textButton("‹  Home", 14) { buildShell(); showHome() }.apply {
-            contentDescription = "Return to home"
+        return textButton("‹  Assistant", 14) { buildShell(); showAssistant() }.apply {
+            contentDescription = "Return to assistant"
         }
     }
 
