@@ -796,6 +796,19 @@ class MainActivity : ComponentActivity() {
                 val m = c?.metadata
                 val state = c?.playbackState
                 return JSONObject().put("connected", c != null).put("access", hasMusicAccess())
+                    .put("queue", JSONArray().apply {
+                        c?.queue?.forEach { item -> put(item.description.title?.toString().orEmpty()) }
+                    })
+                    .put("artwork", try {
+                        val bmp = m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
+                            ?: m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART)
+                        if (bmp == null) "" else {
+                            val small = Bitmap.createScaledBitmap(bmp, 128, 128, true)
+                            val bytes = java.io.ByteArrayOutputStream()
+                            small.compress(Bitmap.CompressFormat.PNG, 90, bytes)
+                            "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+                        }
+                    } catch (_: Exception) { "" })
                     .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
                     .put("title", m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "")
                     .put("artist", m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "")
