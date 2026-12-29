@@ -698,7 +698,8 @@ class MainActivity : ComponentActivity() {
         val body = FrameLayout(this)
         panel.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        lateinit var drawerAction: () -> Unit\n        fun showRing() {
+        lateinit var drawerAction: () -> Unit\n        lateinit var drawerAction: () -> Unit
+        fun showRing() {
             body.removeAllViews()
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val drawerArrow = TextView(this).apply {
@@ -829,6 +830,7 @@ class MainActivity : ComponentActivity() {
             scroll.clipToPadding = false
         }
 
+        drawerAction = { showDrawer() }
         showRing()
         stage.addView(scrim, FrameLayout.LayoutParams(-1, -1))
         stage.addView(panel, panelParams)
@@ -1100,6 +1102,7 @@ class MainActivity : ComponentActivity() {
         val entry = if (!introShown) IntroVideoView(this) else null
         introShown = true
         if (entry != null) stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
+        installSystemPanel(stage)
         setContentView(stage)
         web.settings.allowFileAccess = true
         web.loadUrl("file:///android_asset/index.html")
