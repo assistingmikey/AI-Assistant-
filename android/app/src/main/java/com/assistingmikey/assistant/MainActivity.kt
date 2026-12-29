@@ -420,7 +420,18 @@ class MainActivity : ComponentActivity() {
             }.setNegativeButton("Close", null).show()
     }
 
+    private var systemPanelGesture = false
+
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (activeTab == "home" && ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            systemPanelGesture = ev.rawX <= dp(42)
+        }
+        if (activeTab == "home" && systemPanelGesture) {
+            val handled = super.dispatchTouchEvent(ev)
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) systemPanelGesture = false
+            return handled
+        }
         if (activeTab == "home" && homeEditing) return super.dispatchTouchEvent(ev)
         if (activeTab == "home" && !onOrbit) space?.swipe(ev)
         if (activeTab == "home") {
