@@ -768,6 +768,8 @@ class MainActivity : ComponentActivity() {
                     when (action.lowercase()) {
                         "play" -> c.transportControls.play()
                         "pause", "stop" -> c.transportControls.pause()
+                        "shuffle" -> c.transportControls.setShuffleMode(1)
+                        "repeat" -> c.transportControls.setRepeatMode(2)
                         "next" -> c.transportControls.skipToNext()
                         "previous", "prev" -> c.transportControls.skipToPrevious()
                         else -> return false
@@ -787,6 +789,22 @@ class MainActivity : ComponentActivity() {
                     .put("position", (state?.position ?: 0L) / 1000.0)
                     .put("duration", (m?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L) / 1000.0)
                     .toString()
+            }
+            @android.webkit.JavascriptInterface
+            fun openNamedApp(name: String): Boolean {
+                val normalized = name.trim().lowercase(Locale.ROOT)
+                val pkg = when (normalized) {
+                    "whatsapp business", "whatsappbusiness", "business whatsapp" -> "com.whatsapp.w4b"
+                    "whatsapp" -> "com.whatsapp"
+                    else -> return false
+                }
+                val intent = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+                runOnUiThread {
+                    try { startActivity(intent) } catch (_: android.content.ActivityNotFoundException) {
+                        toast("App not installed")
+                    }
+                }
+                return true
             }
             @android.webkit.JavascriptInterface
             fun openAppFromUrl(url: String): Boolean {
