@@ -700,13 +700,36 @@ class MainActivity : ComponentActivity() {
             @android.webkit.JavascriptInterface
             fun requestPermission(kind: String) {
                 runOnUiThread {
-                    when (kind.lowercase()) {
-                        "microphone", "mic" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 804)
-                        "location" -> requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 805)
-                        "media", "music" -> requestMusicAccess()
-                        "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 806)
-                        "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    val permission = when (kind.lowercase()) {
+                        "microphone", "mic" -> "microphone"
+                        "location" -> "location"
+                        "media", "music" -> "music"
+                        "notifications" -> "notifications"
+                        "accessibility" -> "accessibility"
+                        else -> return@runOnUiThread
                     }
+                    val explanation = when (permission) {
+                        "microphone" -> "Lets IGRIS hear your voice when you start voice input."
+                        "location" -> "Lets IGRIS use your location for location-based requests."
+                        "music" -> "Android notification access can expose notification contents, not just music controls. Enable it only if you want IGRIS to access this information."
+                        "notifications" -> "Lets IGRIS show its own notifications."
+                        else -> "Accessibility access can let IGRIS observe and interact with other apps. Enable it only if you want device controls."
+                    }
+                    val settingsNotice = if (permission == "music" || permission == "accessibility")
+                        "\n\nYou can review or turn this access off in Android Settings." else ""
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setTitle("IGRIS • " + permission.replaceFirstChar { it.uppercase() })
+                        .setMessage(explanation + settingsNotice + "\n\nContinue to Android's permission controls?")
+                        .setNegativeButton("Not now", null)
+                        .setPositiveButton("Continue") { _, _ ->
+                            when (permission) {
+                                "microphone" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 804)
+                                "location" -> requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 805)
+                                "music" -> requestMusicAccess()
+                                "notifications" -> if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 806)
+                                "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                            }
+                        }.show()
                 }
             }
             @android.webkit.JavascriptInterface
