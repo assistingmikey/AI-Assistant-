@@ -1000,11 +1000,16 @@ class MainActivity : ComponentActivity() {
         private fun playIntro(surfaceTexture: android.graphics.SurfaceTexture) {
             if (player != null || released) return
             try {
-                val descriptor = assets.openFd("igris_intro.mp4")
                 val media = android.media.MediaPlayer()
                 player = media
-                media.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
-                descriptor.close()
+                val chosenVideo = prefs.getString("intro_video_uri", null)
+                if (!chosenVideo.isNullOrBlank()) {
+                    media.setDataSource(this@MainActivity, Uri.parse(chosenVideo))
+                } else {
+                    val descriptor = assets.openFd("igris_intro.mp4")
+                    media.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+                    descriptor.close()
+                }
                 media.setSurface(android.view.Surface(surfaceTexture))
                 media.setOnVideoSizeChangedListener { _, width, height -> fitVideo(width, height) }
                 media.setOnPreparedListener {
@@ -1439,6 +1444,16 @@ class MainActivity : ComponentActivity() {
         content.addView(sectionTitle("VOICE"))
         val voice = Switch(this).apply { text = "Speak assistant replies"; setTextColor(Color.WHITE); isChecked = prefs.getBoolean("voice_replies", true) }
         content.addView(voice)
+        content.addView(actionButton("Choose intro video") {
+            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("video/mp4")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            startActivityForResult(pick, REQ_INTRO_VIDEO)
+        })
+        content.addView(actionButton("Remove custom intro video") {
+            prefs.edit().remove("intro_video_uri").apply()
+            Toast.makeText(this, "Custom intro video removed.", Toast.LENGTH_SHORT).show()
+        })
         content.addView(actionButton("App permissions") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) })
         content.addView(actionButton("Save settings") {
             val encrypted = if (key.text.toString().isNotBlank()) encrypt(key.text.toString().trim()) else prefs.getString("api_key", "") ?: ""
@@ -1724,6 +1739,14 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (requestCode == REQ_INTRO_VIDEO) {
+            val uri = data?.data ?: return
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            prefs.edit().putString("intro_video_uri", uri.toString()).apply()
+            Toast.makeText(this, "Intro video saved. Previewing it now.", Toast.LENGTH_SHORT).show()
+            showWebWorkspace()
+            return
+        }
         if (requestCode == REQ_ICON) {
             val uri = data?.data ?: return
             val pkg = iconTarget ?: return
@@ -1994,6 +2017,7 @@ class MainActivity : ComponentActivity() {
         private const val REQ_WALLPAPER = 403
         private const val REQ_MIC = 404
         private const val REQ_ICON = 405
+        private const val REQ_INTRO_VIDEO = 406
         private const val ACTION_WAKE = "com.assistingmikey.assistant.WAKE"
         private const val ACTION_COMMAND = "com.assistingmikey.assistant.COMMAND"
         private val CYAN = Color.rgb(92, 222, 232)
