@@ -30,7 +30,7 @@ jobs:
           from pathlib import Path
           s = Path('android/icon.b64').read_text().strip().rstrip('=')
           data = base64.b64decode(s + '=' * (-len(s) % 4))
-          Path('android/app/src/main/res/drawable-nodpi/igris_icon.jpg').write_bytes(data + b'\xff\xd9')
+          Path('android/app/src/main/res/drawable-nodpi/igris_icon.png').write_bytes(data)
           PY
       - name: Build APK
         working-directory: android
