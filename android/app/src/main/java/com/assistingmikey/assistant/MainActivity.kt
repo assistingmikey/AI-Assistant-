@@ -771,12 +771,18 @@ class MainActivity : ComponentActivity() {
                         "play" -> c.transportControls.play()
                         "pause", "stop" -> c.transportControls.pause()
                         "shuffle", "repeat" -> return false
+                        "like" -> { val old = c.metadata?.getRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING)?.hasHeart() ?: false; c.transportControls.setRating(android.media.Rating.newHeartRating(!old)) }
                         "next" -> c.transportControls.skipToNext()
                         "previous", "prev" -> c.transportControls.skipToPrevious()
                         else -> return false
                     }
                     true
                 } catch (_: Exception) { false }
+            }
+            @android.webkit.JavascriptInterface
+            fun playQueueItem(queueId: Long): Boolean {
+                val c = session() ?: return false
+                return try { c.transportControls.skipToQueueItem(queueId); true } catch (_: Exception) { false }
             }
             @android.webkit.JavascriptInterface
             fun seekMusic(seconds: Double): Boolean {
@@ -800,14 +806,17 @@ class MainActivity : ComponentActivity() {
                         c?.queue?.forEach { item ->
                             val desc = item.description
                             val art = try {
-                                val bmp = desc.iconBitmap
+                                val bmp = desc.iconBitmap ?: desc.iconUri?.let { uri ->
+                                    contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                                }
                                 if (bmp == null) "" else {
+                                    val scaled = Bitmap.createScaledBitmap(bmp, 96, 96, true)
                                     val bytes = java.io.ByteArrayOutputStream()
-                                    Bitmap.createScaledBitmap(bmp, 96, 96, true).compress(Bitmap.CompressFormat.PNG, 85, bytes)
+                                    scaled.compress(Bitmap.CompressFormat.PNG, 85, bytes)
                                     "data:image/png;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
                                 }
                             } catch (_: Exception) { "" }
-                            put(JSONObject().put("title", desc.title?.toString().orEmpty())
+                            put(JSONObject().put("id", item.queueId).put("title", desc.title?.toString().orEmpty())
                                 .put("artist", desc.subtitle?.toString().orEmpty()).put("artwork", art))
                         }
                     })
@@ -822,6 +831,7 @@ class MainActivity : ComponentActivity() {
                         }
                     } catch (_: Exception) { "" })
                     .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+                    .put("liked", m?.getRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING)?.hasHeart() ?: false)
                     .put("title", m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "")
                     .put("artist", m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "")
                     .put("playing", state?.state == android.media.session.PlaybackState.STATE_PLAYING)
