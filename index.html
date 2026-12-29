@@ -1040,9 +1040,9 @@ async function send() {
   return;
  }
 
- if (command.includes("whatsapp business") && /\\b(chat|conversation)\\b/.test(command)) {
-  const phoneMatch=text.match(/(?:chat|conversation)(?: with)?\\s+(\\+?[0-9][0-9\\s()-]{7,}[0-9])/i)
-      || text.match(/(\\+?[0-9][0-9\\s()-]{7,}[0-9])/);
+ if (command.includes("whatsapp business") && /\b(chat|conversation)\b/.test(command)) {
+  const phoneMatch=text.match(/(?:chat|conversation)(?: with)?\s+(\+?[0-9][0-9\s()-]{7,}[0-9])/i)
+      || text.match(/(\+?[0-9][0-9\s()-]{7,}[0-9])/);
   if(phoneMatch && window.AndroidAssistant && AndroidAssistant.openBusinessChat(phoneMatch[1])) {
    reply("Opening that WhatsApp Business chat.");
   } else if(phoneMatch) {
