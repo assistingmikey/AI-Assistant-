@@ -88,7 +88,7 @@ object CyanSettings {
                 box.addView(LinearLayout(context).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     addView(TextView(context).apply {
-                        text = fieldName
+                        this.text = fieldName
                         textSize = 14f; setTextColor(Color.WHITE)
                     })
                     addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
