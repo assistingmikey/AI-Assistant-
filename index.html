@@ -914,8 +914,9 @@ function refreshMusicWidget(){
   const artwork=state.artworkUrl||state.albumArtUrl||state.artwork||"";
   if(typeof artwork==="string" && /^https?:|^data:image\//i.test(artwork)) art.style.backgroundImage='url("'+artwork.replace(/["\\]/g,"")+'")';
   else art.style.backgroundImage="";
-  document.getElementById("musicQueue").textContent="Your upcoming tracks are managed in BitChord.";
-  document.getElementById("musicQueueCount").textContent="In BitChord";
+  const queue=Array.isArray(state.queue)?state.queue:[];
+  document.getElementById("musicQueue").textContent=queue.length?queue.filter(Boolean).join(" • "):"BitChord has not shared its queue.";
+  document.getElementById("musicQueueCount").textContent=queue.length?queue.length+" tracks":"In BitChord";
  }catch(e){hint.textContent="Waiting for BitChord playback information…";}
 }
 setInterval(refreshMusicWidget,1800);
