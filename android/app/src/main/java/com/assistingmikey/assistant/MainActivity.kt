@@ -655,7 +655,7 @@ class MainActivity : ComponentActivity() {
         web.webViewClient = object : android.webkit.WebViewClient() {
             override fun shouldOverrideUrlLoading(view: android.webkit.WebView, request: android.webkit.WebResourceRequest): Boolean {
                 val u = request.url
-                if (u.scheme == "https" && u.host == "assistingmikey.github.io") return false
+                if (u.scheme == "file" && u.path?.startsWith("/android_asset/") == true) return false
                 if (u.scheme == "https" || u.scheme == "http") {
                     try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
                 }
@@ -676,7 +676,8 @@ class MainActivity : ComponentActivity() {
         val entry = ParticleEntryView(this)
         stage.addView(entry, FrameLayout.LayoutParams(-1, -1))
         setContentView(stage)
-        web.loadUrl("https://assistingmikey.github.io/AI-Assistant-/")
+        web.settings.allowFileAccess = true
+        web.loadUrl("file:///android_asset/index.html")
         entry.startEntry()
         greetOnce()
     }
