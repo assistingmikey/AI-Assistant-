@@ -665,6 +665,15 @@ class MainActivity : ComponentActivity() {
         }
         web.addJavascriptInterface(object {
             @android.webkit.JavascriptInterface
+            fun startVoice() {
+                runOnUiThread {
+                    listenOnce { result ->
+                        val quoted = JSONObject.quote(result)
+                        web.evaluateJavascript("window.igrisVoiceResult && window.igrisVoiceResult(" + quoted + ")", null)
+                    }
+                }
+            }
+            @android.webkit.JavascriptInterface
             fun getSavedKey(provider: String): String {
                 if (provider !in setOf("key", "groqKey", "ttsKey")) return ""
                 return decrypt(prefs.getString("web_key_" + provider, null)).orEmpty()
