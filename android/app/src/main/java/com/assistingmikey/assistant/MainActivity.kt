@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) tts?.language = Locale("en", "IN")
+            if (ttsReady) { tts?.language = Locale("en", "IN"); runOnUiThread { if (activeTab == "assistant") greetOnce() } }
         }
         widgetManager = AppWidgetManager.getInstance(this)
         widgetHost = AppWidgetHost(this, APP_WIDGET_HOST_ID)
@@ -644,6 +644,7 @@ class MainActivity : ComponentActivity() {
         val web = android.webkit.WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
+        web.settings.databaseEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.setBackgroundColor(Color.rgb(5, 9, 18))
         web.webChromeClient = object : android.webkit.WebChromeClient() {
@@ -674,11 +675,75 @@ class MainActivity : ComponentActivity() {
                 fun granted(p: String) = ContextCompat.checkSelfPermission(this@MainActivity, p) == PackageManager.PERMISSION_GRANTED
                 return JSONObject().put("microphone", granted(Manifest.permission.RECORD_AUDIO))
                     .put("location", granted(Manifest.permission.ACCESS_FINE_LOCATION))
-                    .put("notifications", false).put("media", false).put("accessibility", false).toString()
+                    .put("notifications", hasMusicAccess()).put("media", hasMusicAccess())
+                    .put("accessibility", NeelmAccessibilityService.isEnabled(this@MainActivity)).toString()
             }
             @android.webkit.JavascriptInterface
             fun requestPermission(kind: String) {
-                runOnUiThread { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
+                runOnUiThread {
+                    when (kind.lowercase()) {
+                        "microphone", "mic" -> requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 804)
+                        "location" -> requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 805)
+                        "media", "notifications", "music" -> requestMusicAccess()
+                        "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    }
+                }
+            }
+            @android.webkit.JavascriptInterface
+            fun hasMusicAccess(): Boolean {
+                val manager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+                return if (Build.VERSION.SDK_INT >= 27) manager.isNotificationListenerAccessGranted(ComponentName(this@MainActivity, MusicNotificationListener::class.java)) else false
+            }
+            @android.webkit.JavascriptInterface
+            fun requestMusicAccess() {
+                runOnUiThread { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            }
+            @android.webkit.JavascriptInterface
+            fun openBitChord(): Boolean {
+                val intent = packageManager.getLaunchIntentForPackage("com.bitchord.app")
+                    ?: packageManager.getLaunchIntentForPackage("com.bitchord")
+                    ?: packageManager.getLaunchIntentForPackage("com.bitchord.music")
+                    ?: packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                        .firstOrNull { it.loadLabel(packageManager).toString().equals("BitChord", true) }
+                        ?.let { packageManager.getLaunchIntentForPackage(it.activityInfo.packageName) }
+                if (intent == null) return false
+                runOnUiThread { startActivity(intent) }
+                return true
+            }
+            private fun session(): android.media.session.MediaController? {
+                if (!hasMusicAccess()) return null
+                return try {
+                    val mgr = getSystemService(MEDIA_SESSION_SERVICE) as android.media.session.MediaSessionManager
+                    mgr.getActiveSessions(ComponentName(this@MainActivity, MusicNotificationListener::class.java))
+                        .firstOrNull { it.packageName.contains("bitchord", true) }
+                } catch (_: Exception) { null }
+            }
+            @android.webkit.JavascriptInterface
+            fun musicAction(action: String): Boolean {
+                val c = session() ?: return false
+                return try {
+                    when (action.lowercase()) {
+                        "play" -> c.transportControls.play()
+                        "pause", "stop" -> c.transportControls.pause()
+                        "next" -> c.transportControls.skipToNext()
+                        "previous", "prev" -> c.transportControls.skipToPrevious()
+                        else -> return false
+                    }
+                    true
+                } catch (_: Exception) { false }
+            }
+            @android.webkit.JavascriptInterface
+            fun getMusicState(): String {
+                val c = session()
+                val m = c?.metadata
+                val state = c?.playbackState
+                return JSONObject().put("access", hasMusicAccess())
+                    .put("title", m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "")
+                    .put("artist", m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "")
+                    .put("playing", state?.state == android.media.session.PlaybackState.STATE_PLAYING)
+                    .put("position", (state?.position ?: 0L) / 1000.0)
+                    .put("duration", (m?.getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) ?: 0L) / 1000.0)
+                    .toString()
             }
             @android.webkit.JavascriptInterface
             fun openAppFromUrl(url: String): Boolean {
