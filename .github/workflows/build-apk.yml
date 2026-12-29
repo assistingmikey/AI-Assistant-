@@ -20,6 +20,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Bundle workspace and icon
+        run: |
+          mkdir -p android/app/src/main/assets android/app/src/main/res/drawable-nodpi
+          cp index.html android/app/src/main/assets/index.html
+          if [ -d assets ]; then cp -R assets android/app/src/main/assets/; fi
+          base64 -d android/icon.b64 > android/app/src/main/res/drawable-nodpi/igris_icon.jpg
       - name: Build APK
         working-directory: android
         run: gradle assembleDebug --stacktrace
