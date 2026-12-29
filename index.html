@@ -951,7 +951,18 @@ async function send() {
  msg.value = ""; updateBar();
  add("user",text);
 
-   // BASIC INSTAGRAM ON-SCREEN CONTROLS (typing only; never auto-send)
+   // ANDROID DEFAULT HOME / LAUNCHER SETTINGS
+  if (/(default launcher|default home|home app settings|launcher settings|change default launcher)/.test(command)) {
+   if (window.AndroidAssistant && typeof AndroidAssistant.openDefaultHomeSettings === "function" &&
+       AndroidAssistant.openDefaultHomeSettings()) {
+    reply("Opening Android's default Home app settings. Select IGRIS to make it your default launcher.");
+   } else {
+    reply("I couldn't open Android's Home-app settings on this device.");
+   }
+   return;
+  }
+
+  // BASIC INSTAGRAM ON-SCREEN CONTROLS (typing only; never auto-send)
   const tapMatch=text.match(/^tap instagram (.+)$/i);
   if(tapMatch){neelmInstagramTap(tapMatch[1]);return;}
   const typeMatch=text.match(/^type in instagram[: ]+(.+)$/i);
