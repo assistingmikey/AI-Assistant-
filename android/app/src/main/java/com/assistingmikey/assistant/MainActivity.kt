@@ -832,6 +832,7 @@ class MainActivity : ComponentActivity() {
                     } catch (_: Exception) { "" })
                     .put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
                     .put("liked", m?.getRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING)?.hasHeart() ?: false)
+                    .put("activeQueueItemId", c?.playbackState?.activeQueueItemId ?: -1L)
                     .put("title", m?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "")
                     .put("artist", m?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: "")
                     .put("playing", state?.state == android.media.session.PlaybackState.STATE_PLAYING)
@@ -855,6 +856,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 return true
+            }
+            @android.webkit.JavascriptInterface
+            fun openBusinessChat(phone: String): Boolean {
+                val digits = phone.filter { it.isDigit() }
+                if (digits.length !in 8..15) return false
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")).apply {
+                    setPackage("com.whatsapp.w4b")
+                }
+                return try {
+                    runOnUiThread { startActivity(intent) }
+                    true
+                } catch (_: Exception) { false }
             }
             @android.webkit.JavascriptInterface
             fun openAppFromUrl(url: String): Boolean {
